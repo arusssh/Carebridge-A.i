@@ -37,6 +37,7 @@ KNOWN_PRESCRIPTION_DRUGS: List[Tuple[str, str, str, str]] = [
     ("taxim-o", "Taxim-O 200", "Cefixime 200mg", "Oral cephalosporin antibiotic"),
     ("ciprofloxacin", "Ciprofloxacin", "Ciprofloxacin HCl", "Fluoroquinolone antibiotic"),
     ("cipolx", "Ciplox 500", "Ciprofloxacin 500mg", "Broad-spectrum antibacterial"),
+    ("ciplox", "Ciplox 500", "Ciprofloxacin 500mg", "Broad-spectrum antibacterial"),
     ("grilinctus", "Grilinctus Cough Syrup", "Dextromethorphan + Chlorpheniramine", "Antitussive syrup for dry cough & throat irritation"),
     ("ascoril", "Ascoril Expectorant", "Levosalbutamol + Ambroxol + Guaifenesin", "Bronchodilator and mucus thinner for wet cough"),
     ("benadryl", "Benadryl Cough Syrup", "Diphenhydramine HCl", "Antihistamine cough relief formulation"),
@@ -245,7 +246,7 @@ class AIExtractor:
 
         # Search for patient name, physician, clinic/hospital in header lines
         for idx, line in enumerate(lines[:25]):
-            p_match = re.search(r"(?:PATIENT(?:\s+NAME)?|NAME)\s*[:\-]?\s*([A-Za-z\s]+?)(?:,\s*\d+|Age|\n|$)", line, re.IGNORECASE)
+            p_match = re.search(r"(?:PATIENT(?:\s+NAME)?|NAME)\s*[:\-]?\s*([A-Za-z\s]+?)(?:\s*\||\s*,\s*\d+|Age|\n|$)", line, re.IGNORECASE)
             if p_match:
                 candidate = p_match.group(1).strip()
                 if candidate and len(candidate) > 2 and not any(k in candidate.upper() for k in ["DISCHARGE", "HOSPITAL", "DIAGNOSIS", "DOCTOR", "DATE"]):
@@ -646,12 +647,13 @@ class AIExtractor:
         tf_match = re.search(r"(?:in|within|after)\s+([0-9\s\-to]+\s*(?:days?|weeks?|hours?|months?))", clean_line, re.IGNORECASE)
         if tf_match:
             timeframe = tf_match.group(0).strip()
-            if "hour" in timeframe:
+            tf_low = timeframe.lower()
+            if "hour" in tf_low:
                 target_day = 2
-            elif "day" in timeframe:
+            elif "day" in tf_low:
                 nums = re.findall(r"\d+", timeframe)
                 target_day = int(nums[-1]) if nums else 7
-            elif "week" in timeframe:
+            elif "week" in tf_low:
                 nums = re.findall(r"\d+", timeframe)
                 target_day = int(nums[-1]) * 7 if nums else 14
 

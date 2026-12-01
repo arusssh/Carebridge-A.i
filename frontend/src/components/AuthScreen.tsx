@@ -13,9 +13,10 @@ import { AuthUser } from '../types';
 
 interface AuthScreenProps {
   onLogin: (user: AuthUser) => void;
+  onBackToLanding?: () => void;
 }
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
+export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding }) => {
   const [name, setName] = useState<string>('');
   const [mrn, setMrn] = useState<string>('');
   const [role, setRole] = useState<'Patient' | 'Primary Caregiver' | 'Clinician'>('Patient');
@@ -57,6 +58,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
 
   return (
     <div className="min-h-screen bg-[#fcfdfc] flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
+      {onBackToLanding && (
+        <div className="sm:mx-auto sm:w-full sm:max-w-md px-4 mb-4">
+          <button
+            type="button"
+            onClick={onBackToLanding}
+            className="text-xs font-semibold text-emerald-800 hover:underline cursor-pointer"
+          >
+            &larr; Back to CareBridge overview
+          </button>
+        </div>
+      )}
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         {/* Brand Header */}
         <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-emerald-600 text-white shadow-xs mb-4">
@@ -182,14 +194,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
               <button
                 type="button"
                 onClick={() => handleQuickLogin('Arjun', 'Patient', 'MRN-48201')}
-                className="py-1.5 px-2 text-xs font-semibold text-slate-700 bg-emerald-50/60 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-md transition text-center cursor-pointer"
+                className="py-1.5 px-2 text-xs font-semibold bg-emerald-50/60 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-md transition text-center cursor-pointer"
               >
                 Sign in as Arjun (Patient)
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickLogin('Dr. Rajesh Patel', 'Clinician', 'NPI-19284')}
-                className="py-1.5 px-2 text-xs font-semibold text-slate-700 bg-emerald-50/60 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-md transition text-center cursor-pointer"
+                className="py-1.5 px-2 text-xs font-semibold bg-emerald-50/60 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-md transition text-center cursor-pointer"
               >
                 Sign in as Dr. Patel (Clinician)
               </button>

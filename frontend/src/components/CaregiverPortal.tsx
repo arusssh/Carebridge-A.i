@@ -185,7 +185,7 @@ export const CaregiverPortal: React.FC<CaregiverPortalProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {circle?.members.map((member) => (
+          {circle?.members?.map((member) => (
             <div 
               key={member.id} 
               className="bg-white rounded-lg border border-slate-200 p-5 shadow-xs space-y-3"
@@ -236,7 +236,7 @@ export const CaregiverPortal: React.FC<CaregiverPortalProps> = ({
         </p>
 
         <div className="divide-y divide-slate-100 pt-2">
-          {circle?.activity_feed.map((act) => (
+          {(circle?.activity_feed || []).map((act) => (
             <div key={act.id} className="py-3 flex items-start justify-between gap-4 text-xs">
               <div className="flex items-start gap-3">
                 <div className="w-7 h-7 rounded bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 font-bold shrink-0 mt-0.5">

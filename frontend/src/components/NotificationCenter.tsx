@@ -64,7 +64,11 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
 
   useEffect(() => {
     loadMessages();
-    const interval = setInterval(loadMessages, 5000);
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadMessages();
+      }
+    }, 15000);
     return () => clearInterval(interval);
   }, []);
 

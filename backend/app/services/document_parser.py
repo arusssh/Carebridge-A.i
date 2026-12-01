@@ -2,9 +2,7 @@ import os
 import io
 import re
 from typing import Dict, Any, Optional, List
-import pypdf
-import cv2
-import numpy as np
+
 
 class HandwritingVisionEngine:
     """
@@ -31,13 +29,15 @@ class HandwritingVisionEngine:
         return cls._ocr_engine
 
     @classmethod
-    def preprocess_image(cls, img_bgr: np.ndarray) -> np.ndarray:
+    def preprocess_image(cls, img_bgr):
         """
         Specialized computer vision pipeline for medical prescriptions:
         1. Resolution scaling (preserves thin pen strokes)
         2. Morphological background division (eliminates shadows and lighting gradients)
         3. CLAHE contrast amplification for faint blue/black ink
         """
+        import cv2
+
         h, w = img_bgr.shape[:2]
         max_dim = max(h, w)
         if max_dim < 1600:
@@ -61,7 +61,6 @@ class HandwritingVisionEngine:
         return cv2.cvtColor(enhanced, cv2.COLOR_GRAY2BGR)
 
     @classmethod
-    @classmethod
     def extract_handwriting(cls, file_bytes: bytes) -> List[str]:
         """
         Runs multi-pass OCR on clinical documents:
@@ -73,6 +72,14 @@ class HandwritingVisionEngine:
         engine = cls.get_ocr_engine()
         if not engine:
             return []
+
+        try:
+            import cv2
+            import numpy as np
+        except ImportError:
+            # Fallback to raw byte OCR when OpenCV/NumPy are absent (e.g. serverless slim runtime)
+            res_raw, _ = engine(file_bytes)
+            return [b[1] for b in res_raw if b and len(b) > 1 and b[1].strip()] if res_raw else []
 
         # Decode image
         nparr = np.frombuffer(file_bytes, np.uint8)
@@ -250,6 +257,19 @@ class DocumentParser:
     @classmethod
     def parse_pdf(cls, file_bytes: bytes, filename: str = "document.pdf") -> Dict[str, Any]:
         """Extracts text from a multi-page PDF document."""
+        try:
+            import pypdf
+        except ImportError:
+            return {
+                "success": False,
+                "error": "PDF parser module not available in this lightweight runtime. Please upload a PNG/JPG photo of the document.",
+                "text": "",
+                "filename": filename,
+                "file_type": "PDF",
+                "page_count": 0,
+                "char_count": 0
+            }
+
         try:
             reader = pypdf.PdfReader(io.BytesIO(file_bytes))
             pages_text = []

@@ -98,5 +98,6 @@ ehthumbs.db
 # Logs & temporary files
 *.log
 scratch/
+.taste-skill/inspect/
 tmp/
 temp/

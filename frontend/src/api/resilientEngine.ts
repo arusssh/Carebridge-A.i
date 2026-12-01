@@ -67,6 +67,287 @@ export const FALLBACK_PRESETS: (PresetCase & { raw_text: string })[] = [
   }
 ];
 
+function extractPatientDemographics(rawText: string, overrideName?: string) {
+  const nameMatch = rawText.match(/(?:PATIENT(?:\s+NAME)?|NAME)\s*[:\-]\s*([A-Za-z.\s]+?)(?:\s*\||\s*,\s*\d+|Age|\n|$)/i);
+  const ageSexMatch = rawText.match(/\b(\d{1,3})\s*(M|F|Yrs?|Years?)\b/i);
+  const diagMatch = rawText.match(/(?:DISCHARGE\s+DIAGNOS(?:IS|ES)|PRIMARY\s+DIAGNOS(?:IS|ES)|DIAGNOS(?:IS|ES)|ADMITTING\s+DIAGNOSIS|COMPLAINTS?)\s*[:\-]\s*([^\n]+)/i);
+  const hospMatch = rawText.match(/(?:HOSPITAL|FACILITY|CLINIC)\s*[:\-]\s*([^\n]+)/i);
+  const physMatch = rawText.match(/(?:ATTENDING(?:\s+PHYSICIAN)?|PROVIDER|SURGEON|DR\.?)\s*[:\-]?\s*(Dr\.?\s*(?:\([^\)]+\)\s*)?[A-Za-z.\s]+?)(?:\s*\(|\n|$)/i);
+  const dateMatch = rawText.match(/(?:DISCHARGE\s+DATE|DISCHARGE|DATE)\s*[:\-]\s*([^\n.]+)/i);
+
+  return {
+    patient_name: (overrideName && overrideName.trim()) || (nameMatch ? nameMatch[1].trim() : 'Arjun'),
+    demographics: ageSexMatch ? `${ageSexMatch[1]} ${ageSexMatch[2].toUpperCase()}` : undefined,
+    diagnosis_summary: diagMatch ? diagMatch[1].trim().replace(/\.$/, '') : 'Post-treatment recovery and care coordination',
+    hospital_name: hospMatch ? hospMatch[1].trim().replace(/\.$/, '') : 'Regional Clinical Center',
+    primary_physician: physMatch ? physMatch[1].trim() : 'Attending Physician',
+    discharge_date: dateMatch ? dateMatch[1].trim() : new Date().toISOString().split('T')[0]
+  };
+}
+
+function splitSectionLines(rawText: string, headerRegex: RegExp): string[] {
+  const lines = rawText.split(/\r?\n/);
+  const captured: string[] = [];
+  let inSection = false;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    const isAnyHeader = /^[A-Z][A-Z\s&\/\-()]{3,}:$/.test(line) || /^(DISCHARGE MEDICATIONS|MEDICATION ADJUSTMENTS|APPOINTMENTS|FOLLOW-UP|CARE TASKS|MONITORING|TASKS|RESTRICTIONS|PRECAUTIONS|DIET|ENVIRONMENTAL|RED FLAGS?)/i.test(line);
+    if (headerRegex.test(line)) {
+      inSection = true;
+      continue;
+    }
+    if (inSection && isAnyHeader) {
+      break;
+    }
+    if (inSection) {
+      captured.push(line.replace(/^(?:\d+[\.\)]|[-*•])\s*/, '').trim());
+    }
+  }
+  return captured.filter(Boolean);
+}
+
+export function parseClinicalTextFallback(
+  rawText: string,
+  patientName?: string,
+  presetId?: string
+): IngestResponse & { parsed_metadata: any } {
+  const preset = presetId ? FALLBACK_PRESETS.find(p => p.id === presetId) : undefined;
+  const source = rawText?.trim() ? rawText : (preset?.raw_text || '');
+  const meta = extractPatientDemographics(source, patientName || preset?.patient_name);
+  const now = new Date().toISOString();
+  const planId = `plan-text-${Date.now()}`;
+
+  const medLines = splitSectionLines(source, /^(?:DISCHARGE MEDICATIONS|MEDICATION ADJUSTMENTS|MEDICATIONS|RX)/i);
+  const aptLines = splitSectionLines(source, /^(?:APPOINTMENTS|FOLLOW-UP)/i);
+  const taskLines = splitSectionLines(source, /^(?:CARE TASKS|MONITORING|TASKS &)/i);
+  const redFlagLines = splitSectionLines(source, /^(?:RED FLAGS?|DANGER SIGNS)/i);
+  const restrictionLines = splitSectionLines(source, /^(?:RESTRICTIONS|PRECAUTIONS|DIET & HYDRATION|ENVIRONMENTAL)/i);
+
+  const medications: MedicationItem[] = medLines.map((line, i) => {
+    const doseMatch = line.match(/\b(\d+(?:\.\d+)?\s*(?:mg|mcg|units|mL|puffs?|g))\b/i);
+    const isPrn = /\b(as needed|prn|sos)\b/i.test(line);
+    const isHold = /^(?:DISCONTINUE|HOLD)\b/i.test(line);
+    const freqMatch = line.match(/\b(every \d+(?: to \d+)? hours|twice daily|once daily|three times daily|at bedtime|with major meals|bid|tds|tid|as needed)\b[^.]*/i);
+    const cleanName = line.split(/\b\d+(?:\.\d+)?\s*(?:mg|mcg|units|mL|puffs?|g)\b|\s+as needed/i)[0]
+      .replace(/^(START|DISCONTINUE|HOLD|RESUME HOME MEDICATIONS:)\s+/i, '')
+      .trim() || line.slice(0, 48);
+
+    const needsClarification = /\b(pain medication|unspecified)\b/i.test(line) || (isPrn && !/\bmax/i.test(line));
+    return {
+      id: `med-${Date.now()}-${i + 1}`,
+      name: isHold ? `${line.split(':')[0].trim()} — ${cleanName}` : cleanName,
+      dosage: doseMatch ? doseMatch[1] : (needsClarification ? 'UNKNOWN' : 'Per prescription'),
+      frequency: freqMatch ? freqMatch[0].trim() : (isHold ? 'Temporary hold / Discontinued' : 'As directed'),
+      route: /injection|subcutaneous/i.test(line) ? 'Subcutaneous' : /inhaler|puff|inhalation/i.test(line) ? 'Inhalation' : 'Oral',
+      purpose: preset ? `${preset.category} regimen` : 'Clinical protocol medication',
+      duration: (line.match(/\bfor\s+\d+(?:\s+more)?\s+(?:days?|weeks?|months?)\b/i) || [])[0],
+      special_instructions: line,
+      is_prn: isPrn,
+      validation_status: needsClarification ? 'FLAGGED_AMBIGUOUS' : 'AI_GENERATED',
+      source_snippet: line,
+      confidence_score: needsClarification ? 0.78 : 0.96,
+      clarification_note: needsClarification ? `Confirm exact max 24h ceiling and drug identity for: ${cleanName}` : undefined
+    };
+  });
+
+  const appointments: AppointmentItem[] = aptLines.map((line, i) => {
+    const drMatch = line.match(/Dr\.?\s+[A-Z]\.?\s*[A-Za-z]+/);
+    const tfMatch = line.match(/(?:in|within)\s+[\d\w\s\-to]+?(?:hours?|days?|weeks?)/i);
+    const nums = tfMatch ? tfMatch[0].match(/\d+/g) : null;
+    const rawNum = nums ? parseInt(nums[nums.length - 1], 10) : 7;
+    const targetDay = tfMatch && /week/i.test(tfMatch[0]) ? rawNum * 7 : tfMatch && /hour/i.test(tfMatch[0]) ? 2 : rawNum;
+
+    return {
+      id: `apt-${Date.now()}-${i + 1}`,
+      provider_name: drMatch ? drMatch[0].trim() : meta.primary_physician,
+      specialty: preset?.category || 'Outpatient Follow-up',
+      purpose: line,
+      timeframe_description: tfMatch ? tfMatch[0].trim() : 'As scheduled',
+      target_day_offset: targetDay,
+      location: meta.hospital_name,
+      validation_status: 'AI_GENERATED',
+      source_snippet: line,
+      confidence_score: 0.94
+    };
+  });
+
+  const medTasks: CareTaskItem[] = medications
+    .filter(m => !m.name.toLowerCase().includes('discontinue'))
+    .map((m, i) => ({
+      id: `task-med-${Date.now()}-${i + 1}`,
+      title: `Take ${m.name} (${m.dosage})`,
+      description: `${m.frequency}. ${m.special_instructions || ''}`.trim(),
+      category: 'MEDICATION',
+      urgency: m.is_prn ? 'ROUTINE' : 'IMPORTANT',
+      frequency: m.frequency,
+      time_of_day: /bedtime|evening/i.test(m.frequency) ? 'BEDTIME' : /afternoon|lunch/i.test(m.frequency) ? 'AFTERNOON' : m.is_prn ? 'AS_NEEDED' : 'MORNING',
+      target_day_offset: 0,
+      status: 'PENDING',
+      validation_status: m.validation_status,
+      source_snippet: m.source_snippet
+    }));
+
+  const otherTasks: CareTaskItem[] = taskLines.map((line, i) => {
+    const vague = /\bregularly\b/i.test(line) && !/\b(daily|every|twice)\b/i.test(line);
+    return {
+      id: `task-care-${Date.now()}-${i + 1}`,
+      title: line.split('.')[0].slice(0, 60),
+      description: line,
+      category: /glucose|sugar|pressure|weigh|peak flow|vitals|lab/i.test(line) ? 'VITALS_CHECK' : /incision|wound|knee|bath/i.test(line) ? 'WOUND_CARE' : /pt|exercises|spirometry|ice/i.test(line) ? 'PHYSICAL_THERAPY' : 'DIET_LIFESTYLE',
+      urgency: 'IMPORTANT',
+      frequency: /twice/i.test(line) ? 'Twice daily' : 'Daily',
+      time_of_day: /evening|overnight/i.test(line) ? 'BEDTIME' : 'MORNING',
+      target_day_offset: 0,
+      status: 'PENDING',
+      validation_status: vague ? 'FLAGGED_AMBIGUOUS' : 'AI_GENERATED',
+      source_snippet: line,
+      clarification_note: vague ? `Define exact schedule/times per day for: ${line.split('.')[0]}` : undefined
+    };
+  });
+
+  const tasks = [...medTasks, ...otherTasks];
+  const redFlags: RedFlagItem[] = redFlagLines.map((line, i) => ({
+    id: `rf-${Date.now()}-${i + 1}`,
+    symptom: line,
+    action_required: 'Contact clinical team or seek urgent emergency evaluation immediately.',
+    contact_target: `${meta.primary_physician} / Emergency Services`,
+    source_snippet: line
+  }));
+  const restrictions: RestrictionItem[] = restrictionLines.map((line, i) => ({
+    id: `rest-${Date.now()}-${i + 1}`,
+    category: /diet|sodium|fluid|potassium/i.test(line) ? 'Dietary' : /driving|lift|weight/i.test(line) ? 'Mobility / Activity' : 'Precaution',
+    description: line,
+    source_snippet: line
+  }));
+
+  const flaggedItems = [...medications, ...tasks].filter(x => x.validation_status === 'FLAGGED_AMBIGUOUS');
+  const flags = flaggedItems.map((item: any) => ({
+    item_id: item.id,
+    item_type: item.dosage !== undefined ? 'medication' : 'task',
+    field_name: item.dosage === 'UNKNOWN' ? 'dosage' : 'frequency',
+    ambiguity_type: item.dosage === 'UNKNOWN' ? 'MISSING_DOSAGE' : 'VAGUE_FREQUENCY',
+    severity: 'MEDIUM' as const,
+    description: item.clarification_note || `Ambiguous clinical wording in ${item.name || item.title}`,
+    suggested_clarification_question: item.clarification_note || `Please clarify exact instructions for ${item.name || item.title}.`,
+    source_snippet: item.source_snippet
+  }));
+
+  const timelineEvents: TimelineEvent[] = appointments.map((apt, idx) => ({
+    id: `evt-apt-${idx + 1}`,
+    type: 'APPOINTMENT',
+    title: `Visit: ${apt.provider_name}`,
+    subtitle: apt.specialty || 'Clinical Review',
+    timeframe: apt.timeframe_description,
+    target_day_offset: apt.target_day_offset || 7,
+    validation_status: apt.validation_status,
+    details: apt.purpose,
+    urgency: 'IMPORTANT'
+  }));
+
+  const timeline: TimelineBucket[] = [
+    {
+      phase: 'Days 0 - 3: Immediate Post-Discharge Protocol',
+      day_min: 0,
+      day_max: 3,
+      events: timelineEvents.filter(e => e.target_day_offset <= 3)
+    },
+    {
+      phase: 'Days 4 - 14: Clinical Follow-Ups & Monitoring',
+      day_min: 4,
+      day_max: 14,
+      events: timelineEvents.filter(e => e.target_day_offset >= 4 && e.target_day_offset <= 14)
+    },
+    {
+      phase: 'Day 15+: Long-Term Stabilization & Recovery',
+      day_min: 15,
+      day_max: 999,
+      events: timelineEvents.filter(e => e.target_day_offset >= 15)
+    }
+  ].filter(b => b.events.length > 0);
+
+  if (timeline.length === 0) {
+    timeline.push({
+      phase: 'Days 0 - 14: Active Care Plan Execution',
+      day_min: 0,
+      day_max: 14,
+      events: [
+        {
+          id: 'evt-default-1',
+          type: 'MEDICATION',
+          title: 'Initiate Prescribed Regimen',
+          subtitle: meta.diagnosis_summary,
+          timeframe: 'Day 0 onwards',
+          target_day_offset: 0,
+          validation_status: 'AI_GENERATED',
+          details: `${medications.length} active medication(s) and ${tasks.length} daily tasks.`,
+          urgency: 'IMPORTANT'
+        }
+      ]
+    });
+  }
+
+  const safetyAudit: SafetyAuditResult = {
+    care_plan_id: planId,
+    total_items_inspected: medications.length + appointments.length + tasks.length,
+    ambiguities_count: flags.length,
+    flags,
+    safety_score: Math.max(60, 100 - flags.length * 10),
+    readiness_status: flags.length > 0 ? 'REQUIRES_ATTENTION' : 'VERIFIED_SAFE_FOR_TRANSITION',
+    audit_notes: [
+      `Parsed ${medications.length} medications, ${appointments.length} follow-ups, and ${tasks.length} tasks from clinical text.`,
+      flags.length > 0
+        ? `Flagged ${flags.length} item(s) for physician/pharmacist clarification.`
+        : 'All extracted parameters passed clinical safety syntax checks.'
+    ]
+  };
+
+  const carePlan: CarePlan = {
+    id: planId,
+    patient_name: meta.patient_name,
+    diagnosis_summary: meta.diagnosis_summary,
+    hospital_name: meta.hospital_name,
+    primary_physician: meta.primary_physician,
+    discharge_date: meta.discharge_date,
+    medications,
+    appointments,
+    tasks,
+    red_flags: redFlags,
+    restrictions,
+    raw_source_text: source,
+    created_at: now,
+    updated_at: now
+  };
+
+  const adherence: AdherenceStats = {
+    total_tasks: tasks.length,
+    completed_tasks: 0,
+    pending_tasks: tasks.length,
+    in_progress_tasks: 0,
+    adherence_rate: 0,
+    categories: {}
+  };
+
+  const response = {
+    care_plan: carePlan,
+    safety_audit: safetyAudit,
+    timeline,
+    adherence,
+    parsed_metadata: {
+      filename: preset ? `${preset.title}.txt` : 'clinical_note.txt',
+      file_type: 'RESILIENT_CLINICAL_TEXT_PARSER',
+      engine: 'CareBridge Clinical NLP Fallback',
+      demographics: meta.demographics
+    }
+  };
+
+  try {
+    localStorage.setItem('carebridge_active_plan', JSON.stringify(response));
+  } catch (e) {}
+
+  return response;
+}
+
 export function generateResilientCarePlan(
   file: File,
   patientName?: string,
@@ -365,4 +646,102 @@ export function generateResilientCarePlan(
   }
 
   return response;
+}
+
+export async function createSampleClinicSlip(
+  patientName?: string
+): Promise<{ file: File; dataUrl: string }> {
+  const activePatient = patientName && patientName !== 'Patient' ? patientName : 'Arjun';
+  const canvas = document.createElement('canvas');
+  canvas.width = 750;
+  canvas.height = 800;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#fcfdfa';
+    ctx.fillRect(0, 0, 750, 800);
+    ctx.strokeStyle = '#059669';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(15, 15, 720, 770);
+
+    ctx.fillStyle = '#065f46';
+    ctx.font = 'bold 20px "Schibsted Grotesk", sans-serif';
+    ctx.fillText('Dr. (Mrs.) Manisha Agarwal', 35, 55);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = '12px "Schibsted Grotesk", sans-serif';
+    ctx.fillText('M.B.B.S., M.D. (Obst. & Gynae), General Physician', 35, 78);
+    ctx.fillText('Reg. No: 37511 | Clinic Hours: 3:00 PM - 5:30 PM', 35, 96);
+    ctx.fillText('KIET Deemed to be University Clinic, Delhi-NCR', 35, 114);
+
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(30, 128);
+    ctx.lineTo(720, 128);
+    ctx.stroke();
+
+    ctx.fillStyle = '#475569';
+    ctx.font = 'bold 12px "Schibsted Grotesk", sans-serif';
+    ctx.fillText('Patient Name:', 35, 155);
+    ctx.fillText('Age:', 320, 155);
+    ctx.fillText('Gender:', 420, 155);
+    ctx.fillText('BP:', 540, 155);
+    ctx.fillText('Date:', 630, 155);
+
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'italic 16px "Caveat", cursive, sans-serif';
+    ctx.fillText(activePatient, 125, 155);
+    ctx.fillText('21 Yrs', 355, 155);
+    ctx.fillText('Male', 475, 155);
+    ctx.fillText('120/80', 568, 155);
+    ctx.fillText('Today', 670, 155);
+
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.moveTo(30, 175);
+    ctx.lineTo(720, 175);
+    ctx.stroke();
+
+    ctx.fillStyle = '#065f46';
+    ctx.font = 'bold 14px "Schibsted Grotesk", sans-serif';
+    ctx.fillText('Diagnosis / Symptoms:', 35, 205);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'italic 15px cursive, sans-serif';
+    ctx.fillText('Cold, Bodyache', 205, 205);
+
+    ctx.fillStyle = '#065f46';
+    ctx.font = 'bold 28px serif';
+    ctx.fillText('Rx', 35, 260);
+
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'italic 16px cursive, sans-serif';
+    ctx.fillText('1. Tab Coldact Plus  —  1 TDS (Three times daily)', 55, 305);
+    ctx.fillText('2. Tab Fevastin Plus  —  1 TDS for 2 days', 55, 355);
+
+    ctx.fillStyle = '#065f46';
+    ctx.font = 'bold 14px "Schibsted Grotesk", sans-serif';
+    ctx.fillText('Advise & Daily Care:', 35, 430);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'italic 15px cursive, sans-serif';
+    ctx.fillText('• Drink warm water and take adequate physical rest', 55, 465);
+    ctx.fillText('• Avoid cold beverages and air-conditioner exposure', 55, 495);
+
+    ctx.strokeStyle = '#059669';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(520, 710, 180, 50);
+    ctx.fillStyle = '#065f46';
+    ctx.font = 'bold 11px "Schibsted Grotesk", sans-serif';
+    ctx.fillText('Dr. Manisha Agarwal', 535, 732);
+    ctx.font = '10px "Schibsted Grotesk", sans-serif';
+    ctx.fillText('Verified Clinical Signature', 535, 748);
+  }
+
+  const dataUrl = canvas.toDataURL('image/png');
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  const file = new File(
+    blob ? [blob] : [dataUrl],
+    `clinic_prescription_${activePatient.toLowerCase().replace(/\s+/g, '_')}.png`,
+    { type: 'image/png' }
+  );
+  return { file, dataUrl };
 }

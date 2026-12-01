@@ -12,6 +12,8 @@ import { CaregiverPortal } from './components/CaregiverPortal';
 import { BenchmarkDashboard } from './components/BenchmarkDashboard';
 import { ClarificationModal } from './components/ClarificationModal';
 import { AuthScreen } from './components/AuthScreen';
+import { LandingPage } from './components/LandingPage';
+import { createSampleClinicSlip, generateResilientCarePlan } from './api/resilientEngine';
 
 import { 
   CarePlan, 
@@ -39,6 +41,14 @@ export function App() {
       return null;
     }
   });
+  const [showLanding, setShowLanding] = useState<boolean>(() => {
+    try {
+      return !localStorage.getItem('carebridge_auth_user');
+    } catch {
+      return true;
+    }
+  });
+  const [showAuth, setShowAuth] = useState<boolean>(false);
 
   const [activeTab, setActiveTab] = useState<string>('scanner');
   const [activePersona, setActivePersona] = useState<string>(() => {
@@ -62,6 +72,8 @@ export function App() {
 
   const handleLogin = (user: AuthUser) => {
     setCurrentUser(user);
+    setShowAuth(false);
+    setShowLanding(false);
     try {
       localStorage.setItem('carebridge_auth_user', JSON.stringify(user));
     } catch (e) {
@@ -69,6 +81,46 @@ export function App() {
     }
     setActivePersona(`${user.name} (${user.role})`);
     setActiveTab('scanner');
+  };
+
+  const ensureDemoSession = (name: string) => {
+    const cleanName = name.trim() || 'Arjun';
+    const user: AuthUser = {
+      name: cleanName,
+      mrn: 'MRN-48201',
+      role: 'Patient',
+      facility: 'KIET Campus Clinical Center',
+      loginTime: new Date().toISOString()
+    };
+    setCurrentUser(user);
+    setActivePersona(`${user.name} (${user.role})`);
+    try {
+      localStorage.setItem('carebridge_auth_user', JSON.stringify(user));
+    } catch {}
+    return cleanName;
+  };
+
+  const handleTryLiveDemo = async (patientName?: string) => {
+    const cleanName = ensureDemoSession(patientName || 'Arjun');
+    const { file, dataUrl } = await createSampleClinicSlip(cleanName);
+    const res = generateResilientCarePlan(file, cleanName, 'gemini-3.5-flash-lite');
+    setCarePlan(res.care_plan);
+    setSafetyAudit(res.safety_audit);
+    setTimeline(res.timeline);
+    setAdherence(res.adherence);
+    setScannedDocumentUrl(dataUrl);
+    setShowAuth(false);
+    setShowLanding(false);
+    setActiveTab('careplan');
+  };
+
+  const handleOpenLandingDestination = (tab: 'scanner' | 'benchmarks') => {
+    if (!currentUser) {
+      ensureDemoSession('Arjun');
+    }
+    setShowAuth(false);
+    setShowLanding(false);
+    setActiveTab(tab);
   };
 
   const handleSignOut = () => {
@@ -81,6 +133,8 @@ export function App() {
     try {
       localStorage.removeItem('carebridge_auth_user');
     } catch {}
+    setShowAuth(false);
+    setShowLanding(true);
     setActiveTab('scanner');
   };
 
@@ -186,8 +240,30 @@ export function App() {
     }
   };
 
-  if (!currentUser) {
-    return <AuthScreen onLogin={handleLogin} />;
+  if (showLanding) {
+    return (
+      <LandingPage
+        onTryDemo={handleTryLiveDemo}
+        onOpenScanner={() => handleOpenLandingDestination('scanner')}
+        onOpenBenchmarks={() => handleOpenLandingDestination('benchmarks')}
+        onOpenSignIn={() => {
+          setShowLanding(false);
+          setShowAuth(true);
+        }}
+      />
+    );
+  }
+
+  if (!currentUser || showAuth) {
+    return (
+      <AuthScreen
+        onLogin={handleLogin}
+        onBackToLanding={() => {
+          setShowAuth(false);
+          setShowLanding(true);
+        }}
+      />
+    );
   }
 
   const renderEmptyState = (tabTitle: string) => (
@@ -237,6 +313,7 @@ export function App() {
         activePersona={activePersona}
         currentUser={currentUser}
         onSignOut={handleSignOut}
+        onReturnHome={() => setShowLanding(true)}
       />
 
       {/* Main Tab Content */}

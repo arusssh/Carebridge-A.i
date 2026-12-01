@@ -11,7 +11,8 @@ import {
 
 import { 
   FALLBACK_PRESETS, 
-  generateResilientCarePlan 
+  generateResilientCarePlan,
+  parseClinicalTextFallback
 } from './resilientEngine';
 
 const API_BASE = '/api';
@@ -66,17 +67,8 @@ export async function ingestDocument(data: {
     console.warn("[CareBridge] Ingest API unreachable, using resilient local parser", e);
   }
 
-  // Resilient fallback
-  if (data.preset_id) {
-    const preset = FALLBACK_PRESETS.find(p => p.id === data.preset_id);
-    if (preset) {
-      const dummyFile = new File([preset.raw_text], `${preset.title}.txt`, { type: 'text/plain' });
-      return generateResilientCarePlan(dummyFile, preset.patient_name);
-    }
-  }
-
-  const dummyFile = new File([data.raw_text], data.document_title || "clinical_document.txt", { type: 'text/plain' });
-  return generateResilientCarePlan(dummyFile, data.patient_name);
+  // Resilient fallback that parses the actual clinical text or selected vignette
+  return parseClinicalTextFallback(data.raw_text, data.patient_name, data.preset_id);
 }
 
 export async function fetchCarePlan(planId: string): Promise<IngestResponse> {
@@ -484,6 +476,62 @@ export async function uploadDocument(
   return generateResilientCarePlan(file, patientName, model);
 }
 
+function getDefaultLocalCircle(planId: string) {
+  let patientName = "Patient";
+  try {
+    const active = JSON.parse(localStorage.getItem('carebridge_active_plan') || '{}');
+    if (active?.care_plan?.patient_name) {
+      patientName = active.care_plan.patient_name;
+    }
+  } catch {}
+
+  return {
+    care_plan_id: planId,
+    patient_name: patientName,
+    members: [
+      {
+        id: "mem-1",
+        name: "Primary Family Caregiver",
+        relationship: "Family Advocate",
+        role: "PRIMARY_CAREGIVER",
+        phone_number: "+91 91234 56789",
+        email: "caregiver@carebridge.local",
+        receive_sms: true,
+        receive_missed_dose_alerts: true,
+        can_complete_tasks: true
+      },
+      {
+        id: "mem-2",
+        name: "Dr. (Mrs.) Manisha Agarwal",
+        relationship: "Attending Physician",
+        role: "PHYSICIAN",
+        phone_number: "+91 98765 43210",
+        receive_sms: true,
+        receive_missed_dose_alerts: true,
+        can_complete_tasks: true
+      }
+    ],
+    activity_feed: [
+      {
+        id: `act-${Date.now()}-1`,
+        timestamp: new Date().toISOString(),
+        actor_name: "Clinical Care Coordinator",
+        actor_role: "Care Team Lead",
+        action_type: "CIRCLE_INITIALIZED",
+        description: `Initialized synchronized care circle for ${patientName}.`
+      },
+      {
+        id: `act-${Date.now()}-2`,
+        timestamp: new Date().toISOString(),
+        actor_name: "CareBridge Safety AI",
+        actor_role: "Pharmacopoeia Guard",
+        action_type: "SYSTEM_READY",
+        description: `Safety ceiling and dosage guardrails active for ${patientName}.`
+      }
+    ]
+  };
+}
+
 // Option 4: Caregiver Circle API
 export async function fetchCareCircle(planId: string): Promise<any> {
   try {
@@ -491,15 +539,17 @@ export async function fetchCareCircle(planId: string): Promise<any> {
     if (res.ok) return await res.json();
   } catch (e) {}
 
-  return {
-    plan_id: planId,
-    patient_name: "Arjun",
-    members: [
-      { id: "mem-1", name: "Dr. (Mrs.) Manisha Agarwal", role: "PHYSICIAN", contact: "+91 98765 43210" },
-      { id: "mem-2", name: "Family Caregiver", role: "PRIMARY_CAREGIVER", contact: "+91 91234 56789" }
-    ],
-    recent_activity: []
-  };
+  const key = `carebridge_care_circle_${planId}`;
+  try {
+    const stored = localStorage.getItem(key);
+    if (stored) return JSON.parse(stored);
+  } catch (e) {}
+
+  const initial = getDefaultLocalCircle(planId);
+  try {
+    localStorage.setItem(key, JSON.stringify(initial));
+  } catch {}
+  return initial;
 }
 
 export async function addCaregiverMember(planId: string, member: any): Promise<any> {
@@ -512,7 +562,30 @@ export async function addCaregiverMember(planId: string, member: any): Promise<a
     if (res.ok) return await res.json();
   } catch (e) {}
 
-  return { status: 'success', member };
+  const circle = await fetchCareCircle(planId);
+  const savedMember = {
+    id: `mem-${Date.now()}`,
+    receive_sms: true,
+    receive_missed_dose_alerts: true,
+    can_complete_tasks: true,
+    ...member
+  };
+  circle.members = [...(circle.members || []), savedMember];
+  circle.activity_feed = [
+    {
+      id: `act-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      actor_name: "Care Coordinator",
+      actor_role: "System",
+      action_type: "MEMBER_ADDED",
+      description: `Added ${savedMember.name} (${savedMember.relationship || 'Family'}) to Care Circle.`
+    },
+    ...(circle.activity_feed || [])
+  ];
+  try {
+    localStorage.setItem(`carebridge_care_circle_${planId}`, JSON.stringify(circle));
+  } catch {}
+  return circle;
 }
 
 export async function logCaregiverActivity(
@@ -534,7 +607,19 @@ export async function logCaregiverActivity(
     if (res.ok) return await res.json();
   } catch (e) {}
 
-  return { status: 'success', log: data };
+  const circle = await fetchCareCircle(planId);
+  circle.activity_feed = [
+    {
+      id: `act-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      ...data
+    },
+    ...(circle.activity_feed || [])
+  ];
+  try {
+    localStorage.setItem(`carebridge_care_circle_${planId}`, JSON.stringify(circle));
+  } catch {}
+  return circle;
 }
 
 // Option 2: Notifications API
@@ -584,6 +669,17 @@ export async function sendNotification(data: {
     if (res.ok) return await res.json();
   } catch (e) {}
 
+  const isRealChannel = data.delivery_mode === 'REAL_EMAIL' || data.delivery_mode === 'REAL_SMS';
+  const delivery_report = isRealChannel
+    ? {
+        success: false,
+        error: `${data.delivery_mode === 'REAL_EMAIL' ? 'SMTP Email' : 'Twilio SMS'} live relay requires the active FastAPI gateway with credentials. Switch to Device Simulator to preview interactive reminders here.`
+      }
+    : {
+        success: true,
+        message: 'Simulated SMS reminder rendered on device mockup.'
+      };
+
   const newNotif = {
     id: `notif-${Date.now()}`,
     recipient_name: data.recipient_name,
@@ -591,10 +687,11 @@ export async function sendNotification(data: {
     recipient_email: data.recipient_email,
     channel: data.channel,
     delivery_mode: data.delivery_mode || 'SIMULATED',
-    status: 'SENT',
+    status: isRealChannel ? 'FAILED' : 'SENT',
     message_body: data.message_body,
     created_at: new Date().toISOString(),
-    sent_at: new Date().toISOString()
+    sent_at: new Date().toISOString(),
+    delivery_report
   };
 
   try {
@@ -603,7 +700,7 @@ export async function sendNotification(data: {
     localStorage.setItem('carebridge_notifications', JSON.stringify(existing));
   } catch (e) {}
 
-  return { status: 'success', notification: newNotif };
+  return { status: isRealChannel ? 'error' : 'success', notification: newNotif, delivery_report };
 }
 
 export async function replyNotification(data: {

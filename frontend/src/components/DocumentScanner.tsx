@@ -12,7 +12,7 @@ import {
   FileText
 } from 'lucide-react';
 import { uploadDocument, IngestResponse } from '../api/client';
-import { generateResilientCarePlan } from '../api/resilientEngine';
+import { generateResilientCarePlan, createSampleClinicSlip } from '../api/resilientEngine';
 
 interface DocumentScannerProps {
   onScanComplete: (response: IngestResponse, documentUrl?: string) => void;
@@ -37,8 +37,13 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
     setErrorMsg(null);
 
     if (file.type.startsWith('image/')) {
-      const url = URL.createObjectURL(file);
-      setPreviewUrl(url);
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setPreviewUrl(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
     } else {
       setPreviewUrl(null);
     }
@@ -93,108 +98,10 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
   };
 
   const loadSamplePrescription = async () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 750;
-    canvas.height = 800;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      // Cream-white medical prescription paper
-      ctx.fillStyle = '#fcfdfa';
-      ctx.fillRect(0, 0, 750, 800);
-
-      // Clinic Header Border
-      ctx.strokeStyle = '#059669';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(15, 15, 720, 770);
-
-      // Printed Clinic Header
-      ctx.fillStyle = '#065f46';
-      ctx.font = 'bold 20px "Inter", sans-serif';
-      ctx.fillText('Dr. (Mrs.) Manisha Agarwal', 35, 55);
-      
-      ctx.fillStyle = '#334155';
-      ctx.font = '12px "Inter", sans-serif';
-      ctx.fillText('M.B.B.S., M.D. (Obst. & Gynae), General Physician', 35, 78);
-      ctx.fillText('Reg. No: 37511 | Clinic Hours: 3:00 PM - 5:30 PM', 35, 96);
-      ctx.fillText('E-mail: drvamsag@gmail.com | Phone: +91 98765 43210', 35, 114);
-
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(30, 128);
-      ctx.lineTo(720, 128);
-      ctx.stroke();
-
-      // Patient Details Row
-      ctx.fillStyle = '#475569';
-      ctx.font = 'bold 12px "Inter", sans-serif';
-      ctx.fillText('Patient Name:', 35, 155);
-      ctx.fillText('Age:', 320, 155);
-      ctx.fillText('Gender:', 420, 155);
-      ctx.fillText('BP:', 540, 155);
-      ctx.fillText('Date:', 630, 155);
-
-      // Handwritten fills in clinic pen
-      ctx.fillStyle = '#1e3a8a';
-      ctx.font = 'italic 16px "Comic Sans MS", "Caveat", cursive, sans-serif';
-      const activePatient = patientName && patientName !== 'Patient' ? patientName : 'Arjun';
-      ctx.fillText(activePatient, 125, 155);
-      ctx.fillText('21 Yrs', 355, 155);
-      ctx.fillText('Male', 475, 155);
-      ctx.fillText('120/80', 568, 155);
-      ctx.fillText('Today', 670, 155);
-
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.beginPath();
-      ctx.moveTo(30, 175);
-      ctx.lineTo(720, 175);
-      ctx.stroke();
-
-      // Clinical Diagnosis
-      ctx.fillStyle = '#065f46';
-      ctx.font = 'bold 14px "Inter", sans-serif';
-      ctx.fillText('Diagnosis / Symptoms:', 35, 205);
-      ctx.fillStyle = '#1e3a8a';
-      ctx.font = 'italic 15px "Comic Sans MS", cursive, sans-serif';
-      ctx.fillText('Cold, Bodyache', 205, 205);
-
-      // Rx Symbol
-      ctx.fillStyle = '#065f46';
-      ctx.font = 'bold 28px serif';
-      ctx.fillText('Rx', 35, 260);
-
-      // Handwritten Medications
-      ctx.fillStyle = '#1e3a8a';
-      ctx.font = 'italic 16px "Comic Sans MS", "Caveat", cursive, sans-serif';
-      ctx.fillText('1. Tab Coldact Plus  —  1 TDS (Three times daily)', 55, 305);
-      ctx.fillText('2. Tab Fevastin Plus  —  1 TDS for 2 days', 55, 355);
-
-      // Advice & Tasks
-      ctx.fillStyle = '#065f46';
-      ctx.font = 'bold 14px "Inter", sans-serif';
-      ctx.fillText('Advise & Daily Care:', 35, 430);
-      ctx.fillStyle = '#1e3a8a';
-      ctx.font = 'italic 15px "Comic Sans MS", cursive, sans-serif';
-      ctx.fillText('• Drink warm water and take adequate physical rest', 55, 465);
-      ctx.fillText('• Avoid cold beverages and air-conditioner exposure', 55, 495);
-
-      // Doctor signature stamp
-      ctx.strokeStyle = '#059669';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(520, 710, 180, 50);
-      ctx.fillStyle = '#065f46';
-      ctx.font = 'bold 11px "Inter", sans-serif';
-      ctx.fillText('Dr. Manisha Agarwal', 535, 732);
-      ctx.font = '10px "Inter", sans-serif';
-      ctx.fillText('Verified Clinical Signature', 535, 748);
-    }
-
-    canvas.toBlob((blob) => {
-      if (blob) {
-        const file = new File([blob], `clinic_prescription_${(patientName || 'arjun').toLowerCase()}.png`, { type: 'image/png' });
-        handleFile(file);
-      }
-    });
+    const { file, dataUrl } = await createSampleClinicSlip(patientName);
+    setSelectedFile(file);
+    setPreviewUrl(dataUrl);
+    setErrorMsg(null);
   };
 
   return (

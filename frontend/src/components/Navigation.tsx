@@ -26,6 +26,7 @@ interface NavigationProps {
   activePersona: string;
   currentUser: AuthUser | null;
   onSignOut: () => void;
+  onReturnHome?: () => void;
 }
 
 export const Navigation: React.FC<NavigationProps> = ({
@@ -35,7 +36,8 @@ export const Navigation: React.FC<NavigationProps> = ({
   safetyAudit,
   onOpenQuestions,
   currentUser,
-  onSignOut
+  onSignOut,
+  onReturnHome
 }) => {
   const tabs = [
     { id: 'scanner', label: 'OCR Scanner', icon: Camera },
@@ -60,7 +62,12 @@ export const Navigation: React.FC<NavigationProps> = ({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Logo & Brand (Strict Medical Emerald & Slate) */}
-          <div className="flex items-center space-x-3">
+          <button
+            type="button"
+            onClick={onReturnHome}
+            className="flex items-center space-x-3 text-left cursor-pointer bg-transparent border-0 p-0"
+            title="Return to CareBridge overview"
+          >
             <div className="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center text-white shadow-xs">
               <Activity className="w-5 h-5 text-white" />
             </div>
@@ -75,7 +82,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                 Post-Discharge Validation &amp; Care Coordination
               </p>
             </div>
-          </div>
+          </button>
 
           {/* Active Context & Global Actions */}
           <div className="flex items-center space-x-2.5">

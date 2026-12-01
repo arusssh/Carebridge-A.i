@@ -381,17 +381,23 @@ def set_gemini_config(req: Dict[str, str]):
     if key:
         os.environ["GEMINI_API_KEY"] = key
         lines.append(f"GEMINI_API_KEY={key}\n")
-        with open(env_path, "w") as f:
-            f.writelines(lines)
+        try:
+            with open(env_path, "w") as f:
+                f.writelines(lines)
+        except OSError:
+            pass
         return {
             "status": "success",
             "has_key": True,
-            "message": "Connected to Google Gemini 2.5 Flash Vision. Handwriting OCR will now use latest Gemini vision models."
+            "message": "Connected to Google Gemini 3.5 Flash-Lite Vision."
         }
     else:
         os.environ.pop("GEMINI_API_KEY", None)
-        with open(env_path, "w") as f:
-            f.writelines(lines)
+        try:
+            with open(env_path, "w") as f:
+                f.writelines(lines)
+        except OSError:
+            pass
         return {
             "status": "success",
             "has_key": False,
