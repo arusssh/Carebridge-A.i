@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowRight, Plus, Minus, ShieldCheck, Check, AlertTriangle } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 
 interface LandingPageProps {
   onTryDemo: (patientName?: string) => void;
@@ -250,14 +251,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       >
         <a
           href="#top"
-          className="inline-flex items-center gap-3 font-bold tracking-tight"
-          style={{ color: 'var(--cb-ground)', fontSize: 'var(--step-body)', textDecoration: 'none' }}
+          className="inline-flex items-center"
+          style={{ textDecoration: 'none' }}
+          aria-label="CareBridge home"
         >
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-            <rect x="0" y="6" width="28" height="16" fill="#34d399" />
-            <rect x="11" y="0" width="6" height="28" fill="#f4f7f5" />
-          </svg>
-          <span>CareBridge</span>
+          <BrandLogo variant="dark" size="md" knockoutColor="#0c2920" />
         </a>
 
         <nav className="hidden md:flex items-center gap-8" aria-label="Primary sections">
@@ -1035,13 +1033,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end pt-4">
-            <div className="md:col-span-5 space-y-1.5">
-              <p className="m-0 font-semibold" style={{ fontSize: 'var(--step-small)', color: '#f4f7f5' }}>
-                Post-Discharge Prescription Validation &amp; Home Recovery
-              </p>
-              <p className="m-0" style={{ fontSize: 'var(--step-small)', color: '#a8c6b8' }}>
-                KIET Campus Outpatient Reference Prototype • FastAPI + Gemini 3.5 Flash-Lite
-              </p>
+            <div className="md:col-span-5 flex items-center gap-4">
+              <BrandLogo variant="dark" size="lg" showWordmark={false} knockoutColor="#071913" />
+              <div className="space-y-1.5">
+                <p className="m-0 font-semibold" style={{ fontSize: 'var(--step-small)', color: '#f4f7f5' }}>
+                  Post-Discharge Prescription Validation &amp; Home Recovery
+                </p>
+                <p className="m-0" style={{ fontSize: 'var(--step-small)', color: '#a8c6b8' }}>
+                  KIET Campus Outpatient Reference Prototype • FastAPI + Gemini 3.5 Flash-Lite
+                </p>
+              </div>
             </div>
 
             <div className="md:col-span-4 space-y-1" style={{ fontSize: 'var(--step-small)', color: '#a8c6b8' }}>

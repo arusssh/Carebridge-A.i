@@ -16,6 +16,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { CarePlan, SafetyAuditResult, AuthUser } from '../types';
+import { BrandLogo } from './BrandLogo';
 
 interface NavigationProps {
   activeTab: string;
@@ -68,9 +69,7 @@ export const Navigation: React.FC<NavigationProps> = ({
             className="flex items-center space-x-3 text-left cursor-pointer bg-transparent border-0 p-0"
             title="Return to CareBridge overview"
           >
-            <div className="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center text-white shadow-xs">
-              <Activity className="w-5 h-5 text-white" />
-            </div>
+            <BrandLogo variant="light" size="md" showWordmark={false} knockoutColor="#ffffff" />
             <div>
               <div className="flex items-center space-x-2">
                 <span className="text-base font-bold tracking-tight text-slate-900">CareBridge</span>

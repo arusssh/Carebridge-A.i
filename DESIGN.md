@@ -119,6 +119,7 @@ Every button, folder tab, and photographic frame repeats a single clipped-corner
 
 ## Components
 
+- **Brand Monogram (`BrandLogo.tsx` & `favicon.svg`):** Interlocking architectural `C` + `B` emblem paired with bold `Schibsted Grotesk` `"CareBridge"` wordmark, switching cleanly between dark forest (`#f4f7f5` / `#34d399`) and mineral light (`#0c2920` / `#059669`) themes.
 - **Medical Record Folder Stack:** `role="tablist"` over `role="tabpanel"`, switching paper tones (`#eef5f0`, `#c8e4d8`, `#a7d7c5`, `#e8c56b`, `#184235`) and photographic evidence in place.
 - **Paracetamol Ceiling Simulator:** Segmented button group switching between safe cold regimens (`1,500 / 4,000 mg cap`), toxic duplicate self-dosing (`4,100 / 4,000 mg cap`), and blurry strength escalation using GPU-composited `scaleX` transforms.
 - **Accessible Motion:** `.cb-reveal`, `.cb-hero-enter`, and `.cb-photo-shutter` execute strictly inside `@media (prefers-reduced-motion: no-preference)`, leaving all elements immediately visible under `prefers-reduced-motion: reduce`.

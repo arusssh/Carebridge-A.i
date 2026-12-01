@@ -5,11 +5,11 @@ import {
   User, 
   Hospital, 
   ArrowRight, 
-  Activity, 
   CheckCircle2, 
   FileCheck 
 } from 'lucide-react';
 import { AuthUser } from '../types';
+import { BrandLogo } from './BrandLogo';
 
 interface AuthScreenProps {
   onLogin: (user: AuthUser) => void;
@@ -71,8 +71,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
       )}
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         {/* Brand Header */}
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-emerald-600 text-white shadow-xs mb-4">
-          <Activity className="w-6 h-6 text-white" />
+        <div className="inline-flex items-center justify-center mb-4">
+          <BrandLogo variant="light" size="xl" showWordmark={false} knockoutColor="#fcfdfc" />
         </div>
         <h2 className="text-2xl font-bold tracking-tight text-slate-800">
           CareBridge Clinical Access
