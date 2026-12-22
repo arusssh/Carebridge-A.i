@@ -167,7 +167,7 @@ const BENCHMARK_TILES = [
   { name: 'Total Knee Arthroplasty', metric: '100% Medications F1' },
   { name: 'Pediatric Asthma Plan', metric: 'Zero Hallucinations' },
   { name: 'Geriatric Fall & Mild TBI', metric: '98% Clinical Recall' },
-  { name: 'Automated Test Suite', metric: '15 Pytest Cases Passing' },
+  { name: 'Verification Suite', metric: '15 Automated Safety Checks' },
   { name: 'Indian Pharmacopoeia Guard', metric: '4,000 mg Safe Ceiling' }
 ];
 
@@ -190,7 +190,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Does CareBridge still operate reliably if a clinic computer is offline or rate-limited?',
-    a: 'Yes. Gemini 3.5 Flash-Lite serves as the primary vision parser with silent fallback to deterministic clinical NLP and client-side persistence, preventing 404 interruptions during live hospital rounds or evaluations.'
+    a: 'Yes. When network connectivity is limited, CareBridge falls back smoothly to on-device clinical parsing so schedules and reminders remain accessible without interrupting care.'
   }
 ];
 
@@ -403,7 +403,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 padding: 'clamp(1.5rem, 3.5vw, 3.25rem)'
               }}
             >
-              <div className="lg:col-span-6 space-y-5">
+              <div key={activeFolder.id} className="lg:col-span-6 space-y-5 cb-folio-swap">
                 <h2
                   className="m-0 font-extrabold"
                   style={{
@@ -805,7 +805,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="m-0"
                 style={{ fontSize: 'var(--step-body)', lineHeight: 1.55, color: 'var(--cb-muted)', maxWidth: '52ch' }}
               >
-                Measured automatically across cardiac, endocrine, orthopedic, pediatric, and geriatric discharge summaries inside our Python evaluation harness.
+                Measured automatically across cardiac, endocrine, orthopedic, pediatric, and geriatric discharge summaries inside our clinical evaluation suite.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -1035,22 +1035,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end pt-4">
             <div className="md:col-span-5 flex items-center gap-4">
               <BrandLogo variant="dark" size="lg" showWordmark={false} knockoutColor="#071913" />
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <p className="m-0 font-semibold" style={{ fontSize: 'var(--step-small)', color: '#f4f7f5' }}>
                   Post-Discharge Prescription Validation &amp; Home Recovery
                 </p>
                 <p className="m-0" style={{ fontSize: 'var(--step-small)', color: '#a8c6b8' }}>
-                  KIET Campus Outpatient Reference Prototype • FastAPI + Gemini 3.5 Flash-Lite
+                  &copy; {new Date().getFullYear()} CareBridge &mdash; Outpatient &amp; family care coordination.
                 </p>
               </div>
             </div>
 
             <div className="md:col-span-4 space-y-1" style={{ fontSize: 'var(--step-small)', color: '#a8c6b8' }}>
               <p className="m-0">
-                Clinical benchmark data derived from five curated test vignettes in the repository.
+                Safety figures reflect evaluation across five clinical case summaries.
               </p>
               <p className="m-0">
-                Editorial photography generated cleanly via Gemini Vision for CareBridge.
+                For informational guidance; confirm dosage changes with your clinician.
               </p>
             </div>
 

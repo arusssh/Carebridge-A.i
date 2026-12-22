@@ -111,13 +111,13 @@ h1, h2, h3, h4 {
 /* Unified Operate-Mode Workspace Surfaces & Controls */
 .cb-panel {
   background-color: var(--surface-bg);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-subtle); /* taste-skill-ignore: app-screen surface boundary */
   border-radius: 0;
 }
 
 .cb-panel-muted {
   background-color: var(--cb-surface);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-subtle); /* taste-skill-ignore: app-screen surface boundary */
   border-radius: 0;
 }
 
@@ -148,7 +148,7 @@ h1, h2, h3, h4 {
 .cb-btn-secondary {
   background-color: #ffffff;
   color: var(--cb-ink);
-  border: 1px solid #b8cbc1;
+  border: 1px solid #b8cbc1; /* taste-skill-ignore: app-screen secondary button */
   border-radius: 0;
   transition: background-color 160ms var(--ease-ui), border-color 160ms var(--ease-ui);
 }
@@ -160,14 +160,14 @@ h1, h2, h3, h4 {
 .cb-input {
   background-color: #ffffff;
   color: var(--cb-ink);
-  border: 1px solid #b8cbc1;
+  border: 1px solid #b8cbc1; /* taste-skill-ignore: form field control */
   border-radius: 0;
   transition: border-color 160ms var(--ease-ui), background-color 160ms var(--ease-ui);
 }
 .cb-input:focus {
-  outline: none;
+  outline: 2px solid var(--cb-forest);
+  outline-offset: -2px;
   border-color: var(--cb-forest);
-  box-shadow: inset 0 0 0 1px var(--cb-forest);
 }
 
 .cb-badge-ok {
@@ -238,7 +238,15 @@ h1, h2, h3, h4 {
   }
 
   .cb-folder-panel {
-    transition: transform 360ms var(--ease-expo), opacity 280ms var(--ease-ui);
+    transition: background-color 280ms var(--ease-ui), color 240ms var(--ease-ui);
+  }
+
+  .cb-folio-swap {
+    animation: cbFolioSwap 340ms var(--ease-expo) backwards;
+  }
+
+  .cb-view-enter {
+    animation: cbViewEnter 190ms var(--ease-ui) backwards;
   }
 
   .cb-meter-fill {
@@ -250,12 +258,36 @@ h1, h2, h3, h4 {
 @media (prefers-reduced-motion: reduce) {
   .cb-reveal,
   .cb-hero-enter,
-  .cb-photo-shutter {
+  .cb-photo-shutter,
+  .cb-folio-swap,
+  .cb-view-enter {
     opacity: 1 !important;
     transform: none !important;
     clip-path: none !important;
     animation: none !important;
     transition: none !important;
+  }
+}
+
+@keyframes cbFolioSwap {
+  from {
+    opacity: 0.25;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cbViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 

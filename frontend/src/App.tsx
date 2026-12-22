@@ -325,7 +325,7 @@ export function App() {
       />
 
       {/* Main Tab Content */}
-      <main className="flex-1 pb-16">
+      <main key={activeTab} className="flex-1 pb-16 cb-view-enter">
         {activeTab === 'scanner' && (
           <DocumentScanner
             onScanComplete={handleScanComplete}
@@ -437,15 +437,15 @@ export function App() {
 
       {/* Footer */}
       <footer
-        className="py-6 text-center text-xs"
+        className="py-6 text-xs"
         style={{ backgroundColor: 'var(--cb-forest-deep)', color: '#a8c6b8' }}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <p className="font-semibold" style={{ color: '#f4f7f5' }}>
-            CareBridge AI &bull; Post-Discharge Validation &amp; Home Recovery
+            &copy; {new Date().getFullYear()} CareBridge &mdash; Post-Discharge Validation &amp; Home Recovery
           </p>
           <p style={{ color: '#a8c6b8' }}>
-            FastAPI Clinical Engine &bull; Gemini 3.5 Flash-Lite &bull; Care Circle Sync
+            Informational care coordination. Confirm dosage changes with your clinician.
           </p>
         </div>
       </footer>

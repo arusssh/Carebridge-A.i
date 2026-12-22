@@ -5,7 +5,6 @@ import {
   CheckCircle2, 
   Clock, 
   AlertCircle, 
-  BellRing, 
   Wifi, 
   Battery, 
   ShieldCheck, 
@@ -166,63 +165,59 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
   return (
     <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 space-y-8">
       {/* Clinical Header */}
-      <div className="text-center max-w-2xl mx-auto space-y-2">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e6eee9] text-emerald-800 border border-[#b8cbc1] text-xs font-semibold">
-          <BellRing className="w-3.5 h-3.5 text-[#065f46]" />
-          <span>Patient Engagement &amp; Delivery Engine</span>
-        </div>
-        <h1 className="text-3xl font-bold text-[#0d1f18] tracking-tight">
-          Clinical Notification Dispatcher
+      <div className="border-b pb-5 space-y-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0d1f18] tracking-tight">
+          Alerts &amp; Reminders
         </h1>
-        <p className="text-xs sm:text-sm text-[#3b5349] leading-relaxed">
-          Deliver time-sensitive medication reminders and appointment alerts directly via authenticated SMS, verified email, or live interactive device simulator.
+        <p className="text-sm text-[#3b5349] max-w-2xl leading-relaxed">
+          Send medication reminders and follow-up notices by email, cellular SMS, or interactive device preview.
         </p>
       </div>
 
       {/* Delivery Mode Selector Bar */}
-      <div className="bg-white rounded-none border border-[#d2e0d9] p-4  flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
+      <div className="bg-white rounded-none border border-[#d2e0d9] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 shrink-0">
           <Radio className="w-4 h-4 text-[#065f46]" />
-          <span className="text-xs font-bold text-[#243d33] uppercase tracking-wider">Select Gateway Channel</span>
+          <span className="text-xs font-bold text-[#243d33]">Delivery Channel</span>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="grid grid-cols-1 sm:flex items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setDeliveryMode('REAL_EMAIL')}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold whitespace-nowrap transition cursor-pointer ${
               deliveryMode === 'REAL_EMAIL'
-                ? 'bg-[#0c2920] text-[#f4f7f5] '
-                : 'bg-[#e6eee9] hover:bg-[#e6eee9] text-[#243d33]'
+                ? 'cb-btn-primary'
+                : 'cb-btn-secondary'
             }`}
           >
-            <Mail className="w-4 h-4" />
+            <Mail className="w-4 h-4 shrink-0" />
             <span>Direct Email</span>
           </button>
 
           <button
             type="button"
             onClick={() => setDeliveryMode('REAL_SMS')}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold whitespace-nowrap transition cursor-pointer ${
               deliveryMode === 'REAL_SMS'
-                ? 'bg-[#0c2920] text-[#f4f7f5] '
-                : 'bg-[#e6eee9] hover:bg-[#e6eee9] text-[#243d33]'
+                ? 'cb-btn-primary'
+                : 'cb-btn-secondary'
             }`}
           >
-            <MessageSquare className="w-4 h-4" />
+            <MessageSquare className="w-4 h-4 shrink-0" />
             <span>Cellular SMS</span>
           </button>
 
           <button
             type="button"
             onClick={() => setDeliveryMode('SIMULATED')}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold whitespace-nowrap transition cursor-pointer ${
               deliveryMode === 'SIMULATED'
-                ? 'bg-[#0c2920] text-[#f4f7f5] '
-                : 'bg-[#e6eee9] hover:bg-[#e6eee9] text-[#243d33]'
+                ? 'cb-btn-primary'
+                : 'cb-btn-secondary'
             }`}
           >
-            <Smartphone className="w-4 h-4" />
+            <Smartphone className="w-4 h-4 shrink-0" />
             <span>Device Simulator</span>
           </button>
         </div>

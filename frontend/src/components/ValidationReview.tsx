@@ -227,10 +227,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
       <div className="bg-white rounded-none border border-[#d2e0d9] p-6 ">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-1.5">
-            <span className="text-[11px] font-mono tracking-wider uppercase text-[#065f46] font-semibold block">
-              Human-in-the-Loop Validation Workspace
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight text-[#0d1f18]">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0d1f18]">
               Clinical Verification &amp; Ambiguity Clearance
             </h1>
             <p className="text-xs sm:text-sm text-[#3b5349] max-w-2xl leading-relaxed">
@@ -296,44 +293,44 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
           <div className="bg-white rounded-none border border-[#d2e0d9] p-3  space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               {/* Category Tabs */}
-              <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setActiveCategory('medications')}
-                  className={`tactile-btn flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded transition cursor-pointer ${
+                  className={`tactile-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${
                     activeCategory === 'medications'
-                      ? 'bg-[#0c2920] text-[#f4f7f5] '
+                      ? 'bg-[#0c2920] text-[#f4f7f5]'
                       : 'text-[#3b5349] hover:text-[#0d1f18] hover:bg-[#e6eee9]'
                   }`}
                 >
-                  <Pill className="w-3.5 h-3.5" />
+                  <Pill className="w-3.5 h-3.5 shrink-0" />
                   <span>Medications ({carePlan.medications.length})</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveCategory('appointments')}
-                  className={`tactile-btn flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded transition cursor-pointer ${
+                  className={`tactile-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${
                     activeCategory === 'appointments'
-                      ? 'bg-[#0c2920] text-[#f4f7f5] '
+                      ? 'bg-[#0c2920] text-[#f4f7f5]'
                       : 'text-[#3b5349] hover:text-[#0d1f18] hover:bg-[#e6eee9]'
                   }`}
                 >
-                  <Calendar className="w-3.5 h-3.5" />
+                  <Calendar className="w-3.5 h-3.5 shrink-0" />
                   <span>Appointments ({carePlan.appointments.length})</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveCategory('tasks')}
-                  className={`tactile-btn flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded transition cursor-pointer ${
+                  className={`tactile-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${
                     activeCategory === 'tasks'
-                      ? 'bg-[#0c2920] text-[#f4f7f5] '
+                      ? 'bg-[#0c2920] text-[#f4f7f5]'
                       : 'text-[#3b5349] hover:text-[#0d1f18] hover:bg-[#e6eee9]'
                   }`}
                 >
-                  <ListTodo className="w-3.5 h-3.5" />
-                  <span>Tasks &amp; Monitoring ({carePlan.tasks.length})</span>
+                  <ListTodo className="w-3.5 h-3.5 shrink-0" />
+                  <span>Tasks ({carePlan.tasks.length})</span>
                 </button>
               </div>
 

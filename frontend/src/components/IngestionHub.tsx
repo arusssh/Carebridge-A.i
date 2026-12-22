@@ -112,10 +112,10 @@ export const IngestionHub: React.FC<IngestionHubProps> = ({ onIngest, isLoading,
                       <span className="font-bold leading-snug">{preset.title}</span>
                       {isSelected && <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--cb-forest)' }} />}
                     </div>
-                    <div className="flex items-center gap-2 mt-1.5 text-xs" style={{ color: 'var(--cb-muted)' }}>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 text-xs" style={{ color: 'var(--cb-muted)' }}>
                       <span className="font-semibold">{preset.category}</span>
                       <span>&bull;</span>
-                      <span className="tabular-nums">{preset.patient_name}, {preset.patient_age}y</span>
+                      <span className="tabular-nums whitespace-nowrap">{preset.patient_name}, {preset.patient_age}y</span>
                     </div>
                   </button>
                 );
@@ -210,7 +210,7 @@ export const IngestionHub: React.FC<IngestionHubProps> = ({ onIngest, isLoading,
               <button
                 type="submit"
                 disabled={isLoading}
-                className="cb-btn-accent tactile-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-extrabold disabled:opacity-50 cursor-pointer"
+                className="cb-btn-accent tactile-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-extrabold disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 {isLoading ? (
                   <>

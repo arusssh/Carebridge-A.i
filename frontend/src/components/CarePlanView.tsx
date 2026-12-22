@@ -345,8 +345,8 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
 
       {/* SPLIT-HORIZON WORKSPACE */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN (5 cols): What the Doctor Wrote */}
-        <div className="lg:col-span-5 space-y-5">
+        {/* LEFT COLUMN (5 cols): What the Doctor Wrote — stays sticky beside right column */}
+        <div className="lg:col-span-5 lg:sticky lg:top-[124px] lg:self-start space-y-5">
           <div className="cb-panel overflow-hidden">
             <div className="p-4 border-b flex items-center justify-between gap-2" style={{ backgroundColor: 'var(--cb-surface)', borderColor: 'var(--border-subtle)' }}>
               <div className="flex items-center gap-2">

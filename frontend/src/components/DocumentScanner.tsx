@@ -79,7 +79,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
 
     timersRef.current = [
       window.setTimeout(() => {
-        setProcessingStep('Deciphering handwriting with Google Gemini 3.5 Lite...');
+        setProcessingStep('Reading handwritten medication lines and dosage schedules...');
       }, 1200),
       window.setTimeout(() => {
         setProcessingStep('Grounding medications against clinical pharmacopoeia...');
