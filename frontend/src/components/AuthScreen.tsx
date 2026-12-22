@@ -19,7 +19,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
   const [name, setName] = useState<string>('');
   const [mrn, setMrn] = useState<string>('');
   const [role, setRole] = useState<'Patient' | 'Clinician'>('Patient');
-  const [facility, setFacility] = useState<string>('KIET Campus Clinical Center');
+  const [facility, setFacility] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -53,7 +53,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
       name: demoName,
       mrn: demoMrn,
       role: demoRole,
-      facility: 'KIET Campus Clinical Center',
+      facility: 'Outpatient Care',
       loginTime: new Date().toISOString()
     });
   };
@@ -148,7 +148,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
                     id="fullname"
                     type="text"
                     required
-                    placeholder="e.g. Arjun"
+                    placeholder="Enter your full name"
                     value={name}
                     onChange={(e) => {
                       setName(e.target.value);
@@ -170,7 +170,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
                   <input
                     id="mrn"
                     type="text"
-                    placeholder="e.g. MRN-48201 (auto-assigned if blank)"
+                    placeholder="Optional (auto-assigned if blank)"
                     value={mrn}
                     onChange={(e) => setMrn(e.target.value)}
                     className="cb-input block w-full pl-9 pr-3 py-2.5 text-sm tabular-nums placeholder-[#6d857b]"
@@ -213,9 +213,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
                   <input
                     id="facility"
                     type="text"
+                    placeholder="Optional (e.g. City Clinic)"
                     value={facility}
                     onChange={(e) => setFacility(e.target.value)}
-                    className="cb-input block w-full pl-9 pr-3 py-2.5 text-sm"
+                    className="cb-input block w-full pl-9 pr-3 py-2.5 text-sm placeholder-[#6d857b]"
                   />
                 </div>
               </div>
@@ -237,17 +238,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => handleQuickLogin('Arjun', 'Patient', 'MRN-48201')}
+                  onClick={() => handleQuickLogin('Guest Patient', 'Patient', 'DEMO-PATIENT')}
                   className="cb-btn-secondary py-2 px-3 text-xs font-bold text-left cursor-pointer"
                 >
-                  Arjun &mdash; Patient
+                  Guest &mdash; Patient
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleQuickLogin('Dr. Rajesh Patel', 'Clinician', 'NPI-19284')}
+                  onClick={() => handleQuickLogin('Guest Clinician', 'Clinician', 'DEMO-CLINICIAN')}
                   className="cb-btn-secondary py-2 px-3 text-xs font-bold text-left cursor-pointer"
                 >
-                  Dr. Rajesh Patel &mdash; Clinician
+                  Guest &mdash; Clinician
                 </button>
               </div>
             </div>

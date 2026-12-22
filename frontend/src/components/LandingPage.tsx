@@ -35,11 +35,11 @@ const CLINICAL_FOLDERS: FolderTabSpec[] = [
     muted: '#3b5349',
     heading: 'Prescriptions, decoded cleanly',
     summary: 'Reads printed discharge PDFs and Indian or international handwritten clinic slips, while rejecting non-medical files automatically.',
-    detailPrimary: 'Reference slip: Dr. Manisha Agarwal • Arjun • Tab. Coldact Plus & Tab. Fevastin Plus (1 TDS for 2 days)',
-    detailSecondary: 'Every medicine stays pinned beside its source snippet and shows what illness it is actually used for.',
+    detailPrimary: 'Supports PDF discharge summaries, PNG, JPG, WEBP & TXT files',
+    detailSecondary: 'Non-medical files are rejected automatically, and every medicine shows its illness use beside your slip.',
     photo: '/images/prescription-desk.jpg',
     photoAlt: 'Clinical medical record folder and handwritten prescription notepad on limestone desk in morning daylight',
-    actionLabel: 'Inspect Arjun’s Plan',
+    actionLabel: 'Try Live Sample Plan',
     actionType: 'demo'
   },
   {
@@ -51,7 +51,7 @@ const CLINICAL_FOLDERS: FolderTabSpec[] = [
     muted: '#2e4a3f',
     heading: 'Paracetamol ceilings, audited live',
     summary: 'Combination cold and fever brands frequently overlap acetaminophen. CareBridge sums every milligram against safe daily ceilings.',
-    detailPrimary: 'Coldact Plus + Fevastin Plus combination summed at 1,500 mg daily (37.5% of 4,000 mg limit).',
+    detailPrimary: 'Overlapping Paracetamol from multiple tablets is summed against the 4,000 mg daily ceiling.',
     detailSecondary: 'Ambiguous strengths or unclear handwriting route straight to pharmacist verification and the Doctor Visit Sheet.',
     photo: '/images/medication-strips.jpg',
     photoAlt: 'Two silver pharmaceutical blister tablet packs beside a glass of water on sage ceramic tray',
@@ -109,11 +109,11 @@ const GUARD_SCENARIOS: GuardScenario[] = [
   {
     id: 'safe',
     label: 'Cold Regimen',
-    medicationText: 'Tab. Coldact Plus (1 TDS) + Tab. Fevastin Plus (1 TDS for 2 days)',
+    medicationText: 'Example: Prescribed fever tablet (500 mg TDS) — total 1,500 mg / 24h',
     dailyMg: '1,500 / 4,000 mg cap',
     ceilingPct: 37.5,
     statusTitle: 'Verified therapeutic range',
-    statusBody: 'Active Paracetamol load stays cleanly within Indian Pharmacopoeia safety limits across both prescribed formulations.',
+    statusBody: 'Active Paracetamol load stays safely within the 4,000 mg/24h adult daily ceiling.',
     toneBg: '#c8e4d8',
     toneInk: '#0d1f18',
     barColor: '#059669'
@@ -121,11 +121,11 @@ const GUARD_SCENARIOS: GuardScenario[] = [
   {
     id: 'overdose',
     label: 'Extra Dolo 650',
-    medicationText: 'Coldact Plus + Fevastin Plus + 4 extra Dolo 650 self-doses',
+    medicationText: 'Example: Prescribed fever tablets + 4 extra Dolo 650 doses',
     dailyMg: '4,100 / 4,000 mg cap',
     ceilingPct: 100,
     statusTitle: 'Hepatotoxicity threshold exceeded',
-    statusBody: 'Cumulative acetaminophen crosses 4,000 mg/24h. CareBridge halts dose schedule confirmation and alerts prescribing clinician.',
+    statusBody: 'Cumulative acetaminophen crosses 4,000 mg/24h. CareBridge halts schedule confirmation and flags the overlap for clinician review.',
     toneBg: '#e8c56b',
     toneInk: '#1a1608',
     barColor: '#1a1608'
@@ -179,7 +179,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   const [activeFolderIdx, setActiveFolderIdx] = useState<number>(0);
   const [guardIdx, setGuardIdx] = useState<number>(0);
-  const [ctaPatientName, setCtaPatientName] = useState<string>('Arjun');
+  const [ctaPatientName, setCtaPatientName] = useState<string>('');
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -205,13 +205,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const activeGuard = GUARD_SCENARIOS[guardIdx];
 
   const triggerFolderAction = (type: FolderTabSpec['actionType']) => {
-    if (type === 'demo') onTryDemo('Arjun');
+    if (type === 'demo') onTryDemo();
     else onOpenScanner();
   };
 
   const handleSentenceSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onTryDemo(ctaPatientName.trim() || 'Arjun');
+    onTryDemo(ctaPatientName.trim() || undefined);
   };
 
   return (
@@ -316,7 +316,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                   <button
                     type="button"
-                    onClick={() => onTryDemo('Arjun')}
+                    onClick={() => onTryDemo()}
                     className="tactile-btn cb-motif-btn inline-flex items-center gap-2.5 px-6 py-3.5 font-bold cursor-pointer"
                     style={{
                       backgroundColor: 'var(--cb-accent-bright)',
@@ -586,7 +586,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <p
                   style={{ fontSize: 'var(--step-body)', lineHeight: 1.64, color: 'var(--cb-muted)', maxWidth: '52ch' }}
                 >
-                  Patients cannot always read doctor cursive on paper, yet anyone holding the dispensed tablet strip can read printed brand names like Coldact Plus or Fevastin Plus.
+                  Patients cannot always read doctor cursive on paper, yet anyone holding the dispensed tablet strip can read the printed brand name and edit or verify it directly.
                 </p>
 
                 <p
@@ -598,7 +598,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <div className="pt-2">
                   <button
                     type="button"
-                    onClick={() => onTryDemo('Arjun')}
+                    onClick={() => onTryDemo()}
                     className="cb-text-link font-bold bg-transparent p-0 cursor-pointer inline-flex items-center gap-2"
                     style={{ color: 'var(--cb-accent-text)', fontSize: 'var(--step-small)' }}
                   >
@@ -931,12 +931,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   aria-label="Patient name"
                   value={ctaPatientName}
                   onChange={(e) => setCtaPatientName(e.target.value)}
-                  placeholder="Arjun"
-                  className="font-extrabold px-4 py-1.5 border-0"
+                  placeholder="Your name"
+                  className="font-extrabold px-4 py-1.5 border-0 placeholder-[#6ee7b7]/60"
                   style={{
                     backgroundColor: 'var(--cb-forest-mid)',
                     color: 'var(--cb-accent-bright)',
-                    width: '6.5em',
+                    width: '8.2em',
                     maxWidth: '100%',
                     fontSize: 'inherit',
                     lineHeight: 1.15
@@ -958,7 +958,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <p style={{ fontSize: 'var(--step-body)', lineHeight: 1.6, color: '#cde2d8', maxWidth: '52ch' }}>
-                  Enters the Split-Horizon recovery portal with a sample clinic prescription preloaded. Ready to scan your own slip?
+                  Opens your CareBridge recovery workspace with an editable sample slip so you can test the flow first. Have your own prescription ready?
                 </p>
 
                 <button

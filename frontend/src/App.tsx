@@ -53,7 +53,7 @@ export function App() {
         return `${u.name} (${u.role})`;
       }
     } catch {}
-    return 'Arjun (Patient)';
+    return 'Guest (Patient)';
   });
 
   const [carePlan, setCarePlan] = useState<CarePlan | null>(null);
@@ -77,12 +77,12 @@ export function App() {
   };
 
   const ensureDemoSession = (name: string) => {
-    const cleanName = name.trim() || 'Arjun';
+    const cleanName = name.trim() || 'Guest';
     const user: AuthUser = {
       name: cleanName,
-      mrn: 'MRN-48201',
+      mrn: 'SESSION-LOCAL',
       role: 'Patient',
-      facility: 'KIET Campus Clinical Center',
+      facility: 'Outpatient Care',
       loginTime: new Date().toISOString()
     };
     setCurrentUser(user);
@@ -94,7 +94,7 @@ export function App() {
   };
 
   const handleTryLiveDemo = async (patientName?: string) => {
-    const cleanName = ensureDemoSession(patientName || 'Arjun');
+    const cleanName = ensureDemoSession(patientName || 'Guest');
     const { file, dataUrl } = await createSampleClinicSlip(cleanName);
     const res = generateResilientCarePlan(file, cleanName, 'gemini-3.5-flash-lite');
     setCarePlan(res.care_plan);
@@ -109,7 +109,7 @@ export function App() {
 
   const handleOpenScannerFromLanding = () => {
     if (!currentUser) {
-      ensureDemoSession('Arjun');
+      ensureDemoSession('Guest');
     }
     setShowAuth(false);
     setShowLanding(false);
