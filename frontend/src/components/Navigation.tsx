@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Activity,
-  FileText,
   CheckCircle2,
   Calendar,
   ListTodo,
@@ -39,7 +38,6 @@ export const Navigation: React.FC<NavigationProps> = ({
 }) => {
   const tabs = [
     { id: 'scanner', label: 'OCR Scanner', icon: Camera },
-    { id: 'ingest', label: 'Manual Intake', icon: FileText },
     {
       id: 'validation',
       label: 'Validation',

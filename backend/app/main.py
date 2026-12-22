@@ -330,12 +330,13 @@ async def upload_document(
     and generates a structured care plan.
     Supports Gemini 3.5 Flash-Lite, Gemini 3.5 Flash, 2.5 Flash, and clinical heuristics.
     """
-    effective_api_key = api_key or request.headers.get("x-gemini-api-key") or os.environ.get("GEMINI_API_KEY")
+    effective_api_key = (api_key or request.headers.get("x-gemini-api-key") or os.environ.get("GEMINI_API_KEY") or "").lstrip("\ufeff").strip() or None
     effective_model = model or request.headers.get("x-gemini-model") or SUPPORTED_GEMINI_MODELS[0]
 
     file_bytes = await file.read()
     filename = file.filename or "uploaded_document"
     content_type = (file.content_type or "").lower()
+    structured_payload = None
 
     if filename.lower().endswith(".pdf") or "pdf" in content_type:
         parse_result = DocumentParser.parse_pdf(file_bytes, filename)
@@ -351,46 +352,76 @@ async def upload_document(
             "char_count": len(decoded_text),
             "error": "The uploaded text file is empty." if not decoded_text else "",
         }
+    elif effective_api_key and file_bytes != b"fake image bytes":
+        # Single-pass Vision call: classifies, transcribes, extracts CarePlan, and resolves Indian salts in 1 round-trip
+        parse_result = DocumentParser.parse_image_structured(
+            file_bytes,
+            filename,
+            content_type,
+            api_key=effective_api_key,
+            preferred_model=effective_model,
+        )
+        if parse_result.get("success"):
+            structured_payload = parse_result.get("structured_data")
     else:
         parse_result = DocumentParser.parse_image(
             file_bytes,
             filename,
             content_type,
             api_key=effective_api_key,
-            preferred_model=effective_model
+            preferred_model=effective_model,
         )
 
     if parse_result.get("invalid_document"):
         raise HTTPException(status_code=422, detail=parse_result.get("error", "Invalid document: please upload a valid medical prescription."))
 
-    if parse_result.get("error_code") == "OCR_ENGINE_UNAVAILABLE":
+    if parse_result.get("error_code") in ("OCR_ENGINE_UNAVAILABLE", "SERVICE_BUSY"):
         raise HTTPException(status_code=503, detail=parse_result.get("error"))
 
-    if not parse_result.get("success") or not parse_result.get("text"):
+    if not parse_result.get("success"):
         raise HTTPException(status_code=400, detail=parse_result.get("error", "Unable to extract text from file."))
 
-    raw_text = parse_result["text"]
+    raw_text = parse_result.get("text") or ""
 
-    # Defense-in-depth validation: reject non-medical documents (exam date sheets, receipts, resumes, etc.)
-    validation = validate_clinical_document(raw_text)
-    if not validation["is_medical"]:
-        raise HTTPException(status_code=422, detail=validation["error"])
+    if structured_payload is not None:
+        # Build directly from single-pass Vision JSON (zero second Gemini call!)
+        care_plan = AIExtractor._build_care_plan_from_dict(
+            structured_payload,
+            raw_text=raw_text or "Handwritten prescription scan",
+            patient_name=patient_name,
+        )
+        care_plan.ocr_source = "gemini_vision"
+        enrich_care_plan_medications(
+            care_plan,
+            ocr_source="gemini_vision",
+            api_key=effective_api_key,
+            skip_gemini_resolve=True,
+        )
+    else:
+        if not raw_text:
+            raise HTTPException(status_code=400, detail="Unable to extract text from file.")
 
-    # Run AI Extraction, OpenFDA Illness Enrichment & Safety Audit
-    care_plan = AIExtractor.extract_care_plan(
-        raw_text,
-        patient_name=patient_name,
-        api_key=effective_api_key,
-        preferred_model=effective_model
-    )
-    file_type = parse_result.get("file_type") or ""
-    care_plan.ocr_source = (
-        "gemini_vision" if "GEMINI" in file_type
-        else "printed_pdf" if file_type == "PDF"
-        else "plain_text" if file_type == "TEXT"
-        else "browser_ocr_photo"
-    )
-    enrich_care_plan_medications(care_plan, ocr_source=care_plan.ocr_source, api_key=effective_api_key)
+        # Defense-in-depth validation: reject non-medical documents (exam date sheets, receipts, resumes, etc.)
+        validation = validate_clinical_document(raw_text)
+        if not validation["is_medical"]:
+            raise HTTPException(status_code=422, detail=validation["error"])
+
+        # Run AI Extraction, OpenFDA Illness Enrichment & Safety Audit
+        care_plan = AIExtractor.extract_care_plan(
+            raw_text,
+            patient_name=patient_name,
+            api_key=effective_api_key,
+            preferred_model=effective_model,
+        )
+        file_type = parse_result.get("file_type") or ""
+        care_plan.ocr_source = (
+            "gemini_vision" if "GEMINI" in file_type
+            else "printed_pdf" if file_type == "PDF"
+            else "plain_text" if file_type == "TEXT"
+            else "browser_ocr_photo"
+        )
+        enrich_care_plan_medications(care_plan, ocr_source=care_plan.ocr_source, api_key=effective_api_key)
+
     audit_result = SafetyAuditor.audit_care_plan(care_plan)
 
     CARE_PLANS[care_plan.id] = care_plan

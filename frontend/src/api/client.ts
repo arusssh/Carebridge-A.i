@@ -376,17 +376,28 @@ export async function uploadDocument(
   }
 
   let res: Response;
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 35000);
   try {
     res = await fetch(`${API_BASE}/upload-document`, {
       method: 'POST',
       headers,
-      body: formData
+      body: formData,
+      signal: controller.signal
     });
-  } catch {
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw new ApiError(
+        'Scanning took too long and timed out. Please tap Retry Scan to try again.',
+        504
+      );
+    }
     throw new ApiError(
       'Unable to reach the document scanner service. Please check your connection and try again.',
       503
     );
+  } finally {
+    window.clearTimeout(timeoutId);
   }
 
   if (res.ok) {

@@ -2,14 +2,16 @@ import os
 import io
 import json
 import re
+import time
 from typing import Dict, Any, Optional, List
 
 
 SUPPORTED_GEMINI_MODELS = [
     "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3-flash-preview",
     "gemini-3.8-flash",
-    "gemini-flash-lite-latest",
-    "gemini-flash-latest",
 ]
 
 
@@ -519,6 +521,130 @@ class DocumentParser:
             }
 
     @classmethod
+    def parse_image_structured(
+        cls,
+        file_bytes: bytes,
+        filename: str = "image.png",
+        mime_type: str = "image/png",
+        api_key: Optional[str] = None,
+        preferred_model: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Single-pass multimodal Vision classifier + structured JSON CarePlan extractor.
+        Replaces 3 sequential Gemini round-trips with 1 fast call, cutting latency and
+        503/rate-limit exposure by ~67%.
+        """
+        key = (api_key or os.environ.get("GEMINI_API_KEY") or "").lstrip("\ufeff").strip()
+        if not key:
+            return {"success": False, "error_code": "OCR_ENGINE_UNAVAILABLE", "error": "Unable to scan this image right now. Please try a PDF or TXT file."}
+
+        try:
+            from google import genai
+            from google.genai import types
+        except Exception as e:
+            return {"success": False, "error_code": "SERVICE_BUSY", "error": f"Vision library unavailable: {e}"}
+
+        prompt = (
+            "You are a strict clinical document classifier and Indian/international prescription extractor.\n"
+            "STEP 1: Decide if this image is a genuine medical document (prescription, OPD slip, hospital discharge summary, "
+            "medication order, or clinical lab report). Non-medical files include exam date sheets, timetables, invoices, "
+            "receipts, resumes, ID cards, handwritten code/notes, screenshots, memes, selfies, or blank pages.\n"
+            "If NOT medical, return JSON:\n"
+            '{"is_medical_document": false, "detected_type": "short label", "reason": "one clear sentence"}\n\n'
+            "STEP 2: If it IS medical, return JSON with:\n"
+            '{"is_medical_document": true, "patient_name": "", "diagnosis_summary": "", "hospital_name": "", '
+            '"primary_physician": "", "discharge_date": "", "raw_transcription": "clean plain text transcription of handwritten content", '
+            '"medications": [{"name": "", "dosage": "strength with unit or UNKNOWN", "frequency": "e.g. Twice daily (BD) or Once daily (OD)", '
+            '"route": "Oral", "duration": "", "is_prn": false, "generic_salt": "likely active generic if known, else empty", '
+            '"treats_illness": "short plain-language condition it treats if genuinely known, else empty", '
+            '"key_warning": "short safety warning if known, else empty", "source_snippet": "exact line as written"}], '
+            '"appointments": [{"provider_name": "", "specialty": "", "purpose": "", "timeframe_description": "", "target_day_offset": null, "source_snippet": ""}], '
+            '"tasks": [{"title": "", "description": "", "category": "MEDICATION|VITALS_CHECK|WOUND_CARE|PHYSICAL_THERAPY|DIET_LIFESTYLE|LAB_TEST|OTHER", '
+            '"urgency": "ROUTINE|IMPORTANT|CRITICAL", "frequency": "", "time_of_day": "MORNING|AFTERNOON|EVENING|BEDTIME|AS_NEEDED", "source_snippet": ""}], '
+            '"red_flags": [{"symptom": "", "action_required": "", "contact_target": "", "source_snippet": ""}], '
+            '"restrictions": [{"category": "", "description": "", "duration": "", "source_snippet": ""}]}\n\n'
+            "RULES:\n"
+            "- IGNORE printed hospital letterhead sidebars (e.g. Hindi 'सुविधाएं', '24 X 7 SERVICE', facility lists, blank lab checklists).\n"
+            "- NEVER invent medicines or strengths. If a cursive word is unclear, keep closest letters and add '[unclear]'. "
+            "If strength is missing or illegible, set dosage to 'UNKNOWN' (do not guess numbers).\n"
+            "- In Indian shorthand: T./Tab=Tablet, C./Cap=Capsule, Syp=Syrup, Inj=Injection, OD=Once daily, BD=Twice daily, TDS=Three times daily, HS=Bedtime.\n"
+            "- Use empty string \"\" (never null) for missing text fields."
+        )
+
+        client = genai.Client(api_key=key)
+        models_to_try = _resolve_model_candidates(preferred_model)
+        last_err = ""
+        is_busy = False
+
+        for idx, m in enumerate(models_to_try):
+            try:
+                response = client.models.generate_content(
+                    model=m,
+                    contents=[
+                        types.Part.from_bytes(data=file_bytes, mime_type=mime_type or "image/jpeg"),
+                        prompt,
+                    ],
+                    config=types.GenerateContentConfig(response_mime_type="application/json"),
+                )
+                raw = (response.text or "").strip() if response else ""
+                if not raw:
+                    continue
+                if raw.startswith("```"):
+                    raw = re.sub(r"^```(?:json)?\s*", "", raw, flags=re.IGNORECASE)
+                    raw = re.sub(r"\s*```$", "", raw).strip()
+                payload = json.loads(raw)
+                if not isinstance(payload, dict):
+                    continue
+                if payload.get("is_medical_document") is False:
+                    detected = str(payload.get("detected_type") or "non-medical document").strip()
+                    reason = str(payload.get("reason") or "No prescription or clinical instructions were visible.").strip()
+                    return {
+                        "success": False,
+                        "invalid_document": True,
+                        "detected_type": detected,
+                        "error": (
+                            f"Invalid document: this appears to be {_with_article(detected)}, "
+                            f"not a medical prescription or discharge summary. {reason}"
+                        ),
+                        "file_type": "IMAGE_INVALID_DOCUMENT",
+                    }
+                return {
+                    "success": True,
+                    "structured_data": payload,
+                    "text": _clean_vision_text(str(payload.get("raw_transcription") or "")),
+                    "filename": filename,
+                    "file_type": "IMAGE_GEMINI_VISION",
+                    "engine": f"Google Gemini ({m}) Multimodal Vision",
+                    "model_used": m,
+                    "is_handwriting_optimized": True,
+                    "page_count": 1,
+                }
+            except Exception as err:
+                last_err = str(err)
+                print(f"[DocumentParser] Structured Vision {m} failed: {last_err[:180]}")
+                if any(tok in last_err for tok in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "DEADLINE", "timeout")):
+                    is_busy = True
+                    if idx < len(models_to_try) - 1:
+                        time.sleep(0.35)
+                continue
+
+        if is_busy:
+            return {
+                "success": False,
+                "error_code": "SERVICE_BUSY",
+                "error": "The scanning service is temporarily busy right now. Please tap Retry Scan in a few seconds.",
+                "filename": filename,
+                "file_type": "IMAGE_SERVICE_BUSY",
+            }
+        return {
+            "success": False,
+            "error_code": "VISION_FAILED",
+            "error": "Unable to read this image right now. Please try again with a clear, well-lit photo or PDF.",
+            "filename": filename,
+            "file_type": "IMAGE_API_ERROR",
+        }
+
+    @classmethod
     def parse_image(
         cls, 
         file_bytes: bytes, 
@@ -653,7 +779,7 @@ class DocumentParser:
                 "error_code": "OCR_ENGINE_UNAVAILABLE",
                 "error": (
                     "Could not read text from this image automatically on the server. "
-                    "Please upload a clear image, a text-based PDF, or paste your prescription text in Manual Intake."
+                    "Please upload a clear photo or a text-based PDF."
                 ),
                 "text": "",
                 "filename": filename,

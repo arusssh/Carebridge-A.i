@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { Camera, FileText, ArrowRight } from 'lucide-react';
+import { Camera, ArrowRight } from 'lucide-react';
 import { Navigation } from './components/Navigation';
-import { IngestionHub } from './components/IngestionHub';
 import { DocumentScanner } from './components/DocumentScanner';
 import { ValidationReview } from './components/ValidationReview';
 import { CarePlanView } from './components/CarePlanView';
@@ -22,7 +21,6 @@ import {
   AuthUser 
 } from './types';
 import { 
-  ingestDocument, 
   validateItem, 
   updateTaskStatus, 
   IngestResponse
@@ -63,7 +61,6 @@ export function App() {
   const [timeline, setTimeline] = useState<TimelineBucket[]>([]);
   const [adherence, setAdherence] = useState<AdherenceStats | null>(null);
   const [scannedDocumentUrl, setScannedDocumentUrl] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isQuestionsOpen, setIsQuestionsOpen] = useState<boolean>(false);
 
   const handleLogin = (user: AuthUser) => {
@@ -99,7 +96,7 @@ export function App() {
   const handleTryLiveDemo = async (patientName?: string) => {
     const cleanName = ensureDemoSession(patientName || 'Arjun');
     const { file, dataUrl } = await createSampleClinicSlip(cleanName);
-    const res = generateResilientCarePlan(file, cleanName, 'gemini-2.5-flash');
+    const res = generateResilientCarePlan(file, cleanName, 'gemini-3.5-flash-lite');
     setCarePlan(res.care_plan);
     setSafetyAudit(res.safety_audit);
     setTimeline(res.timeline);
@@ -132,26 +129,6 @@ export function App() {
     setShowAuth(false);
     setShowLanding(true);
     setActiveTab('scanner');
-  };
-
-  const handleIngest = async (rawText: string, patientName: string, presetId?: string) => {
-    setIsLoading(true);
-    try {
-      const response = await ingestDocument({
-        raw_text: rawText,
-        patient_name: patientName,
-        preset_id: presetId
-      });
-      setCarePlan(response.care_plan);
-      setSafetyAudit(response.safety_audit);
-      setTimeline(response.timeline);
-      setAdherence(response.adherence);
-      setActiveTab('careplan');
-    } catch (err: any) {
-      throw err;
-    } finally {
-      setIsLoading(false);
-    }
   };
 
   const handleScanComplete = (res: IngestResponse, docUrl?: string) => {
@@ -275,14 +252,6 @@ export function App() {
             <span>Scan Medical Document</span>
             <ArrowRight className="w-4 h-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('ingest')}
-            className="cb-btn-secondary w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold cursor-pointer"
-          >
-            <FileText className="w-4 h-4" style={{ color: 'var(--cb-accent-text)' }} />
-            <span>Manual Text Intake</span>
-          </button>
         </div>
       </div>
     </div>
@@ -312,14 +281,6 @@ export function App() {
           <DocumentScanner
             onScanComplete={handleScanComplete}
             patientName={carePlan?.patient_name || currentUser.name}
-          />
-        )}
-
-        {activeTab === 'ingest' && (
-          <IngestionHub 
-            onIngest={handleIngest} 
-            isLoading={isLoading} 
-            defaultPatientName={carePlan?.patient_name || currentUser.name}
           />
         )}
 

@@ -253,3 +253,61 @@ def test_non_drug_query_rejected_by_drug_lookup():
     assert lookup_drug_info("**PATIENT NAME")["treats_illness"] is None
     assert lookup_drug_info("HLA B27 (+)")["treats_illness"] is None
     assert lookup_drug_info("Ankylosing Spondylitis")["treats_illness"] is None
+
+
+def test_supported_models_exclude_dead_v1_aliases():
+    from backend.app.services.document_parser import SUPPORTED_GEMINI_MODELS
+
+    assert "gemini-flash-latest" not in SUPPORTED_GEMINI_MODELS
+    assert "gemini-flash-lite-latest" not in SUPPORTED_GEMINI_MODELS
+    assert SUPPORTED_GEMINI_MODELS[0] == "gemini-3.5-flash-lite"
+    assert "gemini-3.1-flash-lite" in SUPPORTED_GEMINI_MODELS
+
+
+def test_upload_image_structured_returns_503_on_busy_and_200_on_valid(monkeypatch):
+    import io
+    from backend.app.services.document_parser import DocumentParser
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
+    png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01"
+
+    monkeypatch.setattr(
+        DocumentParser,
+        "parse_image_structured",
+        classmethod(lambda cls, *a, **kw: {
+            "success": False,
+            "error_code": "SERVICE_BUSY",
+            "error": "The scanning service is temporarily busy right now. Please tap Retry Scan in a few seconds.",
+        }),
+    )
+    busy = client.post("/api/upload-document", files={"file": ("rx.png", io.BytesIO(png_bytes), "image/png")})
+    assert busy.status_code == 503
+    assert "temporarily busy" in busy.json()["detail"].lower()
+
+    monkeypatch.setattr(
+        DocumentParser,
+        "parse_image_structured",
+        classmethod(lambda cls, *a, **kw: {
+            "success": True,
+            "text": "PATIENT: Arjun\nDIAGNOSIS: Cold, Bodyache\nRx: Tab Coldact Plus 1 TDS\nTab Fevastin Plus 1 TDS",
+            "file_type": "IMAGE_GEMINI_VISION",
+            "engine": "Google Gemini (gemini-3.5-flash-lite) Multimodal Vision",
+            "model_used": "gemini-3.5-flash-lite",
+            "structured_data": {
+                "is_medical_document": True,
+                "patient_name": "Arjun",
+                "diagnosis_summary": "Cold, Bodyache",
+                "primary_physician": "Dr. Manisha Agarwal",
+                "medications": [
+                    {"name": "Tab Coldact Plus", "dosage": "1 tablet", "frequency": "Three times daily (TDS)"},
+                    {"name": "Tab Fevastin Plus", "dosage": "1 tablet", "frequency": "Three times daily (TDS)"},
+                ],
+            },
+        }),
+    )
+    ok = client.post("/api/upload-document", files={"file": ("rx.png", io.BytesIO(png_bytes), "image/png")})
+    assert ok.status_code == 200
+    plan = ok.json()["care_plan"]
+    assert plan["patient_name"] == "Arjun"
+    assert len(plan["medications"]) == 2
+    assert all(m["drug_info_source"] == "CareBridge Reference" for m in plan["medications"])

@@ -145,12 +145,8 @@ class AIExtractor:
         }}
         """
 
-        candidate_models = [
-            "gemini-3.5-flash-lite",
-            "gemini-3.8-flash",
-            "gemini-flash-lite-latest",
-            "gemini-flash-latest",
-        ]
+        from .document_parser import SUPPORTED_GEMINI_MODELS
+        candidate_models = list(SUPPORTED_GEMINI_MODELS)
         if preferred_model and preferred_model.strip().lower() in candidate_models:
             p_model = preferred_model.strip().lower()
             models_to_try = [p_model] + [m for m in candidate_models if m != p_model]
@@ -753,15 +749,24 @@ class AIExtractor:
             m_name = _s(m.get("name"))
             if not m_name or re.match(r"^(?:patient|age|sex|date|diagnosis|findings?|physician|transcription|referral|notes?)\b", m_name, re.IGNORECASE):
                 continue
+            salt = _opt(m.get("generic_salt"))
+            treats = _opt(m.get("treats_illness"))
+            warning = _opt(m.get("key_warning"))
+            prefix = f"Likely {salt} — " if salt and salt.lower() not in m_name.lower() and treats else ""
+            formatted_treats = f"{prefix}{treats}" if treats else None
             meds.append(MedicationItem(
                 name=m_name,
                 dosage=_s(m.get("dosage"), "UNKNOWN"),
                 frequency=_s(m.get("frequency"), "As directed by physician"),
                 route=_s(m.get("route"), "Oral"),
-                purpose=_opt(m.get("purpose")),
+                purpose=_opt(m.get("purpose")) or formatted_treats,
+                treats_illness=formatted_treats,
+                drug_info_source="AI-Assisted Match (Indian Rx) — Verify" if formatted_treats else None,
+                key_warning=warning,
                 duration=_opt(m.get("duration")),
                 is_prn=bool(m.get("is_prn", False)),
                 source_snippet=_opt(m.get("source_snippet")),
+                needs_pharmacist_verification="[unclear]" in m_name.lower() or _s(m.get("dosage"), "UNKNOWN") == "UNKNOWN",
             ))
 
         apts = []

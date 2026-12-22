@@ -18,6 +18,52 @@ interface DocumentScannerProps {
   patientName?: string;
 }
 
+/** Downscales large smartphone photos client-side so uploads and Vision OCR stay fast. */
+async function compressImageIfNeeded(file: File): Promise<File> {
+  if (!file.type.startsWith('image/')) return file;
+  if (file.size < 900 * 1024) return file;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const maxDim = 1600;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      if (scale === 1 && file.size < 1.5 * 1024 * 1024) {
+        resolve(file);
+        return;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          const name = file.name.replace(/\.\w+$/, '') + '.jpg';
+          resolve(new File([blob], name, { type: 'image/jpeg' }));
+        },
+        'image/jpeg',
+        0.85
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
+
 export const DocumentScanner: React.FC<DocumentScannerProps> = ({
   onScanComplete,
   patientName
@@ -30,11 +76,17 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
   const [isSampleSlip, setIsSampleSlip] = useState<boolean>(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [errorType, setErrorType] = useState<'invalid' | 'error' | null>(null);
+  const [errorType, setErrorType] = useState<'invalid' | 'retryable' | 'error' | null>(null);
   const [serverHasVision, setServerHasVision] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  const progressTimersRef = useRef<number[]>([]);
+
+  const clearProgressTimers = () => {
+    progressTimersRef.current.forEach((id) => window.clearTimeout(id));
+    progressTimersRef.current = [];
+  };
 
   useEffect(() => {
     if (errorMsg && resultRef.current) {
@@ -46,6 +98,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
     fetchGeminiConfig()
       .then((cfg) => setServerHasVision(Boolean(cfg.has_key)))
       .catch(() => setServerHasVision(false));
+    return () => clearProgressTimers();
   }, []);
 
   const resetError = () => {
@@ -81,13 +134,13 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
 
   const runBrowserOcr = async (file: File): Promise<{ text: string; confidence: number }> => {
     setProcessingStep('Loading image text reader...');
-    setOcrProgress(10);
+    setOcrProgress(12);
 
     const { createWorker } = await import('tesseract.js');
     const worker = await createWorker('eng', 1, {
       logger: (msg) => {
         if (msg.status === 'recognizing text' && typeof msg.progress === 'number') {
-          const pct = Math.max(15, Math.min(95, Math.round(15 + msg.progress * 80)));
+          const pct = Math.max(15, Math.min(92, Math.round(15 + msg.progress * 77)));
           setOcrProgress(pct);
           setProcessingStep(`Reading text from document (${Math.round(msg.progress * 100)}%)...`);
         }
@@ -112,22 +165,23 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
       return;
     }
 
+    clearProgressTimers();
     setIsProcessing(true);
-    setOcrProgress(12);
+    setOcrProgress(15);
     resetError();
 
     try {
       // Explicit sample slip button previews the workflow directly
       if (isSampleSlip) {
         setProcessingStep('Loading sample prescription care plan...');
-        const sampleRes = generateResilientCarePlan(selectedFile, patientName, 'gemini-2.5-flash');
+        const sampleRes = generateResilientCarePlan(selectedFile, patientName, 'gemini-3.5-flash-lite');
         onScanComplete(sampleRes, previewUrl || undefined);
         return;
       }
 
       const isImage = selectedFile.type.startsWith('image/');
 
-      // Images without server-side Vision run real-time browser OCR (no API key required)
+      // Images without server-side Vision run real-time browser OCR
       if (isImage && !serverHasVision) {
         const { text: extractedText, confidence } = await runBrowserOcr(selectedFile);
         if (extractedText.length < 12) {
@@ -137,7 +191,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
           );
         }
 
-        setOcrProgress(96);
+        setOcrProgress(94);
         setProcessingStep('Validating document & looking up medicine details...');
         const res = await ingestDocument({
           raw_text: extractedText,
@@ -150,25 +204,55 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
         return;
       }
 
-      // PDFs, TXT files, or images when server Vision is active
-      setProcessingStep('Validating document & extracting text in real time...');
-      setOcrProgress(55);
-      const res = await uploadDocument(selectedFile, patientName);
+      // PDFs, TXT files, or images via fast single-pass server Vision
+      setProcessingStep('Uploading document...');
+      setOcrProgress(22);
+      const fileToSend = isImage ? await compressImageIfNeeded(selectedFile) : selectedFile;
+
+      progressTimersRef.current = [
+        window.setTimeout(() => {
+          setOcrProgress(45);
+          setProcessingStep('Validating prescription & reading text...');
+        }, 900),
+        window.setTimeout(() => {
+          setOcrProgress(68);
+          setProcessingStep('Extracting medications & checking illness uses...');
+        }, 2800),
+        window.setTimeout(() => {
+          setOcrProgress(84);
+          setProcessingStep('Almost done — finalizing safety checks...');
+        }, 6500),
+        window.setTimeout(() => {
+          setOcrProgress(92);
+          setProcessingStep('Still working — trying backup reader if busy...');
+        }, 12000)
+      ];
+
+      const res = await uploadDocument(fileToSend, patientName);
+      clearProgressTimers();
       setOcrProgress(100);
       onScanComplete(res, previewUrl || undefined);
     } catch (err: any) {
+      clearProgressTimers();
       const message = err?.message || 'Unable to scan this document. Please try again.';
+      const status = err instanceof ApiError ? err.status : 0;
       const isInvalid =
         (err instanceof ApiError && err.isInvalidDocument) ||
         message.toLowerCase().startsWith('invalid document');
+      const isRetryable = status === 503 || status === 504 || status === 429;
 
-      setErrorType(isInvalid ? 'invalid' : 'error');
-      setErrorMsg(
-        isInvalid
-          ? message
-          : 'Could not read text from this document. Please upload a clearer photo, a text-based PDF, or paste the text in Manual Intake.'
-      );
+      if (isInvalid) {
+        setErrorType('invalid');
+        setErrorMsg(message);
+      } else if (isRetryable) {
+        setErrorType('retryable');
+        setErrorMsg(message);
+      } else {
+        setErrorType('error');
+        setErrorMsg('Unable to read this document right now. Please tap Retry Scan or try a clear photo or PDF.');
+      }
     } finally {
+      clearProgressTimers();
       setIsProcessing(false);
       setProcessingStep('');
       setOcrProgress(0);
@@ -206,7 +290,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
             Document &amp; Prescription Scanner
           </h1>
           <p className="text-sm leading-relaxed max-w-2xl" style={{ color: 'var(--cb-muted)' }}>
-            Best accuracy on typed discharge PDFs and digital prescriptions. Handwritten photos produce a draft reading — verify each medicine&rsquo;s illness use against your original slip and pharmacy strip.
+            Upload hospital discharge PDFs, typed prescriptions, or clinic photos. Each medicine is cross-checked against Indian &amp; OpenFDA references — verify handwritten slips against your pharmacy strip.
           </p>
         </div>
 
@@ -254,7 +338,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
               Drag and drop discharge PDF, prescription photo, or clinical note
             </p>
             <p className="text-xs mt-1" style={{ color: 'var(--cb-muted)' }}>
-              Supports PDF, PNG, JPG, WEBP, or TXT up to 25 MB &bull; Automatic non-medical document rejection
+              Supports PDF, PNG, JPG, WEBP, or TXT &bull; Automatic non-medical document rejection
             </p>
           </div>
 
@@ -338,46 +422,63 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
             </div>
             <div className="w-full h-2 overflow-hidden" style={{ backgroundColor: 'rgba(13, 31, 24, 0.16)' }}>
               <div
-                className="h-full transition-all duration-300"
+                className="h-full transition-all duration-500 ease-out"
                 style={{ width: `${ocrProgress}%`, backgroundColor: 'var(--cb-forest)' }}
               />
             </div>
           </div>
         )}
 
-        {/* Inline Invalid Document / Scan Error Alert (shown right where user clicked) */}
+        {/* Inline Invalid Document / Busy / Scan Error Alert */}
         {errorMsg && (
           <div
             ref={resultRef}
             role="alert"
             className="p-4 sm:p-5 flex items-start gap-3 text-sm"
             style={{
-              backgroundColor: '#fef2f2',
-              border: '1px solid #dc2626',
-              color: '#7f1d1d'
+              backgroundColor: errorType === 'retryable' ? '#fffbeb' : '#fef2f2',
+              border: `1px solid ${errorType === 'retryable' ? '#d97706' : '#dc2626'}`,
+              color: errorType === 'retryable' ? '#78350f' : '#7f1d1d'
             }}
           >
             {errorType === 'invalid' ? (
               <FileWarning className="w-5 h-5 shrink-0 mt-0.5" style={{ color: '#b91c1c' }} />
             ) : (
-              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" style={{ color: '#b91c1c' }} />
+              <AlertCircle
+                className="w-5 h-5 shrink-0 mt-0.5"
+                style={{ color: errorType === 'retryable' ? '#b45309' : '#b91c1c' }}
+              />
             )}
-            <div className="space-y-2.5 flex-1">
+            <div className="space-y-2.5 flex-1 min-w-0">
               <div className="space-y-1">
-                <p className="font-extrabold text-sm" style={{ color: '#7f1d1d' }}>
-                  {errorType === 'invalid' ? 'Invalid Document' : 'Unable to Scan Document'}
+                <p className="font-extrabold text-sm">
+                  {errorType === 'invalid'
+                    ? 'Invalid Document'
+                    : errorType === 'retryable'
+                      ? 'Scanner Temporarily Busy'
+                      : 'Unable to Scan Document'}
                 </p>
-                <p className="text-xs leading-relaxed" style={{ color: '#7f1d1d' }}>
-                  {errorMsg}
-                </p>
+                <p className="text-xs leading-relaxed break-words">{errorMsg}</p>
               </div>
-              <button
-                type="button"
-                onClick={resetSelection}
-                className="cb-btn-secondary px-3.5 py-1.5 text-xs font-bold cursor-pointer"
-              >
-                Choose Another File
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {errorType !== 'invalid' && selectedFile && (
+                  <button
+                    type="button"
+                    onClick={handleProcessScan}
+                    className="cb-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Retry Scan</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={resetSelection}
+                  className="cb-btn-secondary px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                >
+                  Choose Another File
+                </button>
+              </div>
             </div>
           </div>
         )}

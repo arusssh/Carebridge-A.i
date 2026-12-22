@@ -453,6 +453,7 @@ def enrich_care_plan_medications(
     ocr_source: Optional[str] = None,
     ocr_confidence: Optional[float] = None,
     api_key: Optional[str] = None,
+    skip_gemini_resolve: bool = False,
 ) -> CarePlan:
     """Attaches verified illness info, Indian brand/salt resolution, pharmacist-check flags, and mismatch warnings."""
     is_photo_draft = ocr_source == "browser_ocr_photo" or (
@@ -462,17 +463,29 @@ def enrich_care_plan_medications(
     unresolved_meds = []
     for med in care_plan.medications:
         info = lookup_drug_info(med.name)
-        med.treats_illness = info["treats_illness"]
-        med.drug_info_source = info["source"]
-        med.key_warning = info["key_warning"]
+        if info["source"]:
+            med.treats_illness = info["treats_illness"]
+            med.drug_info_source = info["source"]
+            med.key_warning = info["key_warning"]
+        elif med.treats_illness and med.drug_info_source:
+            # Keep single-pass Vision illness estimate when reference/OpenFDA had no exact match
+            pass
+        else:
+            med.treats_illness = None
+            med.drug_info_source = None
+            med.key_warning = None
 
         if med.treats_illness and (not med.purpose or med.purpose == "Therapeutic prescription"):
             med.purpose = med.treats_illness
         elif not med.drug_info_source:
             unresolved_meds.append(med)
 
-    # Batch-resolve any remaining Indian brand names / minor cursive misreads via Gemini
-    resolved_map = _resolve_indian_brands_with_gemini(unresolved_meds, care_plan.diagnosis_summary, api_key=api_key)
+    # Batch-resolve remaining Indian brands only when caller hasn't already done single-pass Vision
+    resolved_map = (
+        {}
+        if skip_gemini_resolve
+        else _resolve_indian_brands_with_gemini(unresolved_meds, care_plan.diagnosis_summary, api_key=api_key)
+    )
     for med in unresolved_meds:
         entry = resolved_map.get(med.id)
         if not entry or not entry.get("is_legible_drug"):
