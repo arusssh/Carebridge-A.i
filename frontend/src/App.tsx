@@ -7,9 +7,6 @@ import { ValidationReview } from './components/ValidationReview';
 import { CarePlanView } from './components/CarePlanView';
 import { TimelineView } from './components/TimelineView';
 import { TaskTracker } from './components/TaskTracker';
-import { NotificationCenter } from './components/NotificationCenter';
-import { CaregiverPortal } from './components/CaregiverPortal';
-import { BenchmarkDashboard } from './components/BenchmarkDashboard';
 import { ClarificationModal } from './components/ClarificationModal';
 import { AuthScreen } from './components/AuthScreen';
 import { LandingPage } from './components/LandingPage';
@@ -28,7 +25,6 @@ import {
   ingestDocument, 
   validateItem, 
   updateTaskStatus, 
-  fetchCarePlan,
   IngestResponse
 } from './api/client';
 
@@ -114,13 +110,13 @@ export function App() {
     setActiveTab('careplan');
   };
 
-  const handleOpenLandingDestination = (tab: 'scanner' | 'benchmarks') => {
+  const handleOpenScannerFromLanding = () => {
     if (!currentUser) {
       ensureDemoSession('Arjun');
     }
     setShowAuth(false);
     setShowLanding(false);
-    setActiveTab(tab);
+    setActiveTab('scanner');
   };
 
   const handleSignOut = () => {
@@ -167,19 +163,6 @@ export function App() {
       setScannedDocumentUrl(docUrl);
     }
     setActiveTab('careplan');
-  };
-
-  const handleRefreshCarePlan = async () => {
-    if (!carePlan) return;
-    try {
-      const res = await fetchCarePlan(carePlan.id);
-      setCarePlan(res.care_plan);
-      setSafetyAudit(res.safety_audit);
-      setTimeline(res.timeline);
-      setAdherence(res.adherence);
-    } catch (err) {
-      console.log('Error refreshing care plan:', err);
-    }
   };
 
   const handleValidateItem = async (
@@ -244,8 +227,7 @@ export function App() {
     return (
       <LandingPage
         onTryDemo={handleTryLiveDemo}
-        onOpenScanner={() => handleOpenLandingDestination('scanner')}
-        onOpenBenchmarks={() => handleOpenLandingDestination('benchmarks')}
+        onOpenScanner={handleOpenScannerFromLanding}
         onOpenSignIn={() => {
           setShowLanding(false);
           setShowAuth(true);
@@ -394,34 +376,6 @@ export function App() {
           ) : (
             renderEmptyState('Daily Checklist')
           )
-        )}
-
-        {activeTab === 'notifications' && (
-          carePlan ? (
-            <NotificationCenter
-              carePlan={carePlan}
-              onTaskCompletedFromSMS={handleRefreshCarePlan}
-            />
-          ) : (
-            renderEmptyState('Alerts & Notifications')
-          )
-        )}
-
-        {activeTab === 'caregivers' && (
-          carePlan ? (
-            <CaregiverPortal
-              carePlan={carePlan}
-              activePersona={activePersona}
-              setActivePersona={setActivePersona}
-              onRefreshCarePlan={handleRefreshCarePlan}
-            />
-          ) : (
-            renderEmptyState('Care Circle Portal')
-          )
-        )}
-
-        {activeTab === 'benchmarks' && (
-          <BenchmarkDashboard />
         )}
       </main>
 

@@ -9,8 +9,6 @@ import {
   HelpCircle,
   AlertTriangle,
   Camera,
-  BellRing,
-  Users,
   LogOut,
   User
 } from 'lucide-react';
@@ -50,10 +48,7 @@ export const Navigation: React.FC<NavigationProps> = ({
     },
     { id: 'careplan', label: 'Care Plan', icon: Activity },
     { id: 'timeline', label: 'Timeline', icon: Calendar },
-    { id: 'tasks', label: 'Checklist', icon: ListTodo },
-    { id: 'notifications', label: 'Alerts & SMS', icon: BellRing },
-    { id: 'caregivers', label: 'Care Circle', icon: Users },
-    { id: 'benchmarks', label: 'Benchmarks', icon: ShieldCheck }
+    { id: 'tasks', label: 'Checklist', icon: ListTodo }
   ];
 
   return (

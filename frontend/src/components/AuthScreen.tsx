@@ -18,7 +18,7 @@ interface AuthScreenProps {
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding }) => {
   const [name, setName] = useState<string>('');
   const [mrn, setMrn] = useState<string>('');
-  const [role, setRole] = useState<'Patient' | 'Primary Caregiver' | 'Clinician'>('Patient');
+  const [role, setRole] = useState<'Patient' | 'Clinician'>('Patient');
   const [facility, setFacility] = useState<string>('KIET Campus Clinical Center');
   const [error, setError] = useState<string | null>(null);
 
@@ -43,7 +43,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
 
   const handleQuickLogin = (
     demoName: string,
-    demoRole: 'Patient' | 'Primary Caregiver' | 'Clinician',
+    demoRole: 'Patient' | 'Clinician',
     demoMrn: string
   ) => {
     setName(demoName);
@@ -95,7 +95,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
               CareBridge Clinical Access
             </h1>
             <p className="m-0 text-base leading-relaxed" style={{ color: '#cde2d8', maxWidth: '38ch' }}>
-              Sign in as a patient, family caregiver, or clinician to review decoded prescriptions, audit daily drug ceilings, and coordinate recovery.
+              Sign in as a patient or clinician to review decoded prescriptions, audit daily drug ceilings, and track home recovery.
             </p>
           </div>
         </div>
@@ -182,8 +182,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
                 <span className="block text-sm font-bold mb-1.5" style={{ color: 'var(--cb-ink)' }}>
                   Clinical Access Role
                 </span>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['Patient', 'Primary Caregiver', 'Clinician'] as const).map((r) => {
+                <div className="grid grid-cols-2 gap-2">
+                  {(['Patient', 'Clinician'] as const).map((r) => {
                     const isSelected = role === r;
                     return (
                       <button

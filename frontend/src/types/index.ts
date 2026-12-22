@@ -171,87 +171,10 @@ export interface MetricScore {
   true_positive_count: number;
 }
 
-export interface BenchmarkCaseResult {
-  case_id: string;
-  case_title: string;
-  medication_metrics: MetricScore;
-  appointment_metrics: MetricScore;
-  task_metrics: MetricScore;
-  ambiguity_recall: number;
-  hallucination_count: number;
-  hallucinations_detected: string[];
-  execution_time_ms: number;
-}
-
-export interface OverallBenchmarkReport {
-  timestamp: string;
-  total_cases_evaluated: number;
-  average_f1_score: number;
-  hallucination_prevention_rate: number;
-  ambiguity_detection_sensitivity: number;
-  average_latency_ms: number;
-  case_results: BenchmarkCaseResult[];
-  safety_audit_compliance: string;
-  bloom_taxonomy_summary: Record<string, string>;
-}
-
-// Option 4: Caregiver Types
-export type CaregiverRole = 'PRIMARY_CAREGIVER' | 'FAMILY_OBSERVER' | 'HOME_NURSE' | 'PHYSICIAN';
-
-export interface CaregiverMember {
-  id: string;
-  name: string;
-  relationship: string;
-  role: CaregiverRole;
-  phone_number: string;
-  email?: string;
-  receive_sms: boolean;
-  receive_missed_dose_alerts: boolean;
-  can_complete_tasks: boolean;
-}
-
-export interface CareActivityLogItem {
-  id: string;
-  timestamp: string;
-  actor_name: string;
-  actor_role: string;
-  action_type: string;
-  description: string;
-  item_id?: string;
-}
-
-export interface CareCircle {
-  care_plan_id: string;
-  patient_name: string;
-  members: CaregiverMember[];
-  activity_feed: CareActivityLogItem[];
-}
-
-// Option 2: Notification Types
-export type NotificationChannel = 'SMS' | 'WHATSAPP' | 'PUSH' | 'EMAIL';
-export type DeliveryMode = 'SIMULATED' | 'REAL_EMAIL' | 'REAL_SMS';
-export type NotificationStatus = 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
-
-export interface NotificationMessage {
-  id: string;
-  recipient_name: string;
-  phone_number: string;
-  recipient_email?: string;
-  channel: NotificationChannel;
-  delivery_mode: DeliveryMode;
-  message_body: string;
-  timestamp: string;
-  status: NotificationStatus;
-  task_id?: string;
-  action_prompt?: string;
-  action_taken: boolean;
-  delivery_report?: any;
-}
-
 export interface AuthUser {
   name: string;
   mrn: string;
-  role: 'Patient' | 'Primary Caregiver' | 'Clinician';
+  role: 'Patient' | 'Clinician';
   facility?: string;
   loginTime: string;
 }

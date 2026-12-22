@@ -5,12 +5,11 @@ import { BrandLogo } from './BrandLogo';
 interface LandingPageProps {
   onTryDemo: (patientName?: string) => void;
   onOpenScanner: () => void;
-  onOpenBenchmarks: () => void;
   onOpenSignIn: () => void;
 }
 
 interface FolderTabSpec {
-  id: 'scan' | 'audit' | 'checklist' | 'redflags' | 'circle';
+  id: 'scan' | 'audit' | 'checklist' | 'redflags';
   label: string;
   tabLeftOffset: string;
   bg: string;
@@ -23,7 +22,7 @@ interface FolderTabSpec {
   photo: string;
   photoAlt: string;
   actionLabel: string;
-  actionType: 'demo' | 'scanner' | 'benchmarks';
+  actionType: 'demo' | 'scanner';
 }
 
 const CLINICAL_FOLDERS: FolderTabSpec[] = [
@@ -34,10 +33,10 @@ const CLINICAL_FOLDERS: FolderTabSpec[] = [
     bg: '#eef5f0',
     ink: '#0d1f18',
     muted: '#3b5349',
-    heading: 'Clinic handwriting, decoded fast',
-    summary: 'Multimodal vision isolates drug names, 1-TDS shorthand, and treatment durations from outpatient pads while ignoring blank printed sidebars.',
+    heading: 'Prescriptions, decoded cleanly',
+    summary: 'Reads printed discharge PDFs and Indian or international handwritten clinic slips, while rejecting non-medical files automatically.',
     detailPrimary: 'Reference slip: Dr. Manisha Agarwal • Arjun • Tab. Coldact Plus & Tab. Fevastin Plus (1 TDS for 2 days)',
-    detailSecondary: 'Verified 99.2% extraction fidelity with verbatim source snippets pinned beside every tablet.',
+    detailSecondary: 'Every medicine stays pinned beside its source snippet and shows what illness it is actually used for.',
     photo: '/images/prescription-desk.jpg',
     photoAlt: 'Clinical medical record folder and handwritten prescription notepad on limestone desk in morning daylight',
     actionLabel: 'Inspect Arjun’s Plan',
@@ -46,14 +45,14 @@ const CLINICAL_FOLDERS: FolderTabSpec[] = [
   {
     id: 'audit',
     label: 'Dosage Audit',
-    tabLeftOffset: '18%',
+    tabLeftOffset: '25%',
     bg: '#c8e4d8',
     ink: '#0d1f18',
     muted: '#2e4a3f',
     heading: 'Paracetamol ceilings, audited live',
-    summary: 'Combinatorial cold and fever brands frequently overlap acetaminophen. CareBridge sums every milligram against Indian Pharmacopoeia safe ceilings.',
+    summary: 'Combination cold and fever brands frequently overlap acetaminophen. CareBridge sums every milligram against safe daily ceilings.',
     detailPrimary: 'Coldact Plus + Fevastin Plus combination summed at 1,500 mg daily (37.5% of 4,000 mg limit).',
-    detailSecondary: 'Ambiguous instructions never trigger guesses; unclear lines route automatically to the Doctor Visit Sheet.',
+    detailSecondary: 'Ambiguous strengths or unclear handwriting route straight to pharmacist verification and the Doctor Visit Sheet.',
     photo: '/images/medication-strips.jpg',
     photoAlt: 'Two silver pharmaceutical blister tablet packs beside a glass of water on sage ceramic tray',
     actionLabel: 'Run Dosage Guard',
@@ -62,14 +61,14 @@ const CLINICAL_FOLDERS: FolderTabSpec[] = [
   {
     id: 'checklist',
     label: 'Home Routine',
-    tabLeftOffset: '36%',
+    tabLeftOffset: '50%',
     bg: '#a7d7c5',
     ink: '#0d1f18',
     muted: '#234237',
     heading: 'Daily dose schedules, tracked cleanly',
     summary: 'Paper slips get folded away after visiting the chemist. CareBridge organizes morning, afternoon, and bedtime doses into an interactive daily log.',
     detailPrimary: 'Morning, Afternoon, and Bedtime tasks track recovery completion live from zero to one hundred percent.',
-    detailSecondary: 'Two-way SMS confirmation lets patients reply from ordinary cellular phones without keeping the browser open.',
+    detailSecondary: 'Print a clean copy for your fridge or carry the structured schedule straight to your follow-up visit.',
     photo: '/images/home-recovery.jpg',
     photoAlt: 'Hands holding tablet reviewing daily medication checklist next to warm mug of herbal tea',
     actionLabel: 'Open Daily Checklist',
@@ -78,33 +77,17 @@ const CLINICAL_FOLDERS: FolderTabSpec[] = [
   {
     id: 'redflags',
     label: 'Red Flags',
-    tabLeftOffset: '54%',
+    tabLeftOffset: '75%',
     bg: '#e8c56b',
     ink: '#1a1608',
     muted: '#4d411c',
-    heading: 'Emergency alerts, kept visible',
+    heading: 'Emergency signs, kept visible',
     summary: 'When fever exceeds 102°F or breathing difficulty starts after clinic hours, patients need clear escalation steps instead of searching discharge binders.',
-    detailPrimary: 'Dedicated high-contrast symptom triggers pulled straight from specialist surgical and outpatient warnings.',
-    detailSecondary: 'Verified across five clinical vignettes including cardiac surgery, diabetes, and pediatric asthma.',
-    photo: '/images/prescription-desk.jpg',
-    photoAlt: 'Structured patient record folder ready for outpatient review',
-    actionLabel: 'View Clinical Benchmarks',
-    actionType: 'benchmarks'
-  },
-  {
-    id: 'circle',
-    label: 'Care Circle',
-    tabLeftOffset: '72%',
-    bg: '#184235',
-    ink: '#f4f7f5',
-    muted: '#c2dbd0',
-    heading: 'Remote family, kept in sync',
-    summary: 'Adult children or home-health nurses link via patient MRN to view daily dose progress and receive immediate alerts when morning tasks stall.',
-    detailPrimary: 'Synchronized caregiver audit trail timestamps every patient and proxy confirmation.',
-    detailSecondary: 'Role-switched permissions cleanly separate Patient, Primary Caregiver, and Clinician sessions.',
+    detailPrimary: 'High-contrast warning signs pulled straight from your discharge summary or outpatient prescription.',
+    detailSecondary: 'Pairs red-flag actions with plain-language medicine warnings and mismatch checks.',
     photo: '/images/family-care.jpg',
-    photoAlt: 'Adult Indian daughter and her aging father reviewing daily tablet organizer at sunlit dining table',
-    actionLabel: 'Upload New Document',
+    photoAlt: 'Patient reviewing daily tablet organizer and care plan at sunlit table',
+    actionLabel: 'Scan a Prescription',
     actionType: 'scanner'
   }
 ];
@@ -161,43 +144,37 @@ const GUARD_SCENARIOS: GuardScenario[] = [
   }
 ];
 
-const BENCHMARK_TILES = [
-  { name: 'Post-CABG Surgery', metric: '99% Medications F1' },
-  { name: 'Diabetes & CKD Stage 3b', metric: '100% Ambiguity Recall' },
-  { name: 'Total Knee Arthroplasty', metric: '100% Medications F1' },
-  { name: 'Pediatric Asthma Plan', metric: 'Zero Hallucinations' },
-  { name: 'Geriatric Fall & Mild TBI', metric: '98% Clinical Recall' },
-  { name: 'Verification Suite', metric: '15 Automated Safety Checks' },
-  { name: 'Indian Pharmacopoeia Guard', metric: '4,000 mg Safe Ceiling' }
+const SAFETY_CHECKS = [
+  { name: 'Indian & Generic Database', detail: 'Common brands like Shelcal M, Dolo, Pantocid, Saaz, and Nucoxia' },
+  { name: 'Live OpenFDA Fallback', detail: 'Pulls plain-language uses & warnings for other medicines' },
+  { name: 'Illness Cross-Check', detail: 'Flags when a drug does not match the stated diagnosis' },
+  { name: 'Unit & Strength Guard', detail: 'Catches missing mg/ml or suspicious cursive numbers' },
+  { name: 'Non-Medical Rejection', detail: 'Blocks exam sheets, invoices, resumes, and random photos' },
+  { name: 'Live Strip Edit Lookup', detail: 'Edit any drug from the foil strip to refresh its illness use' }
 ];
 
 const FAQ_ITEMS = [
   {
     q: 'How can a patient verify an AI scan if they could not read the doctor’s handwriting?',
-    a: 'CareBridge does not ask a sick patient to guess handwriting alone. Our Split-Horizon workspace pins the exact two-centimeter source snippet beside each decoded medicine so the patient or counter pharmacist can cross-check the printed drug name directly against the physical blister strip in hand.'
+    a: 'CareBridge does not ask a sick patient to guess handwriting alone. Our Split-Horizon workspace pins the exact source snippet beside each decoded medicine and displays what illness it is actually used for, so you can cross-check both the name and condition against the physical blister strip.'
   },
   {
     q: 'Why use CareBridge when a pharmacist already reads the prescription at the shop?',
-    a: 'A pharmacy visit lasts two minutes at the counter, while home recovery spans two to thirty days. CareBridge tracks daily adherence after you leave, sums cumulative Paracetamol across combination brands, sends missed-dose alerts to family caregivers, and keeps red-flag protocols visible around the clock.'
-  },
-  {
-    q: 'How do distant family members see the patient’s medication status?',
-    a: 'Patients or clinic coordinators enroll loved ones inside the Care Circle directory or share the patient MRN. Family members inspect live completion percentages from their own session and receive immediate SMS escalation notices if morning medications are skipped.'
+    a: 'A pharmacy visit lasts two minutes at the counter, while home recovery spans two to thirty days. CareBridge turns your prescription into a clear daily schedule, sums cumulative Paracetamol across combination brands, explains what each medicine treats, and keeps red-flag warning signs visible.'
   },
   {
     q: 'What happens when a tablet strength or duration is blurry on a photo?',
-    a: 'Instead of auto-filling a plausible dosage, SafetyAuditor flags the item as ambiguous and lowers readiness clearance until a human verifies it. CareBridge also generates a ready-to-print Doctor Clarification Sheet with exact questions to ask.'
+    a: 'Instead of auto-filling a plausible dosage, CareBridge flags the item as Verify with Pharmacist and lowers readiness clearance until a human confirms it. It also builds a ready-to-print Doctor Visit Sheet with exact questions to ask.'
   },
   {
-    q: 'Does CareBridge still operate reliably if a clinic computer is offline or rate-limited?',
-    a: 'Yes. When network connectivity is limited, CareBridge falls back smoothly to on-device clinical parsing so schedules and reminders remain accessible without interrupting care.'
+    q: 'Does it work for Indian prescriptions and regional brand names?',
+    a: 'Yes. CareBridge checks Indian and international brand and generic names first, uses live OpenFDA labels for other medicines, and flags unclear handwriting instead of guessing.'
   }
 ];
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   onTryDemo,
   onOpenScanner,
-  onOpenBenchmarks,
   onOpenSignIn
 }) => {
   const [activeFolderIdx, setActiveFolderIdx] = useState<number>(0);
@@ -229,8 +206,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   const triggerFolderAction = (type: FolderTabSpec['actionType']) => {
     if (type === 'demo') onTryDemo('Arjun');
-    else if (type === 'scanner') onOpenScanner();
-    else onOpenBenchmarks();
+    else onOpenScanner();
   };
 
   const handleSentenceSubmit = (e: React.FormEvent) => {
@@ -262,7 +238,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           {[
             { label: 'Method', href: '#method' },
             { label: 'Guard', href: '#guard' },
-            { label: 'Evidence', href: '#evidence' },
+            { label: 'Safety', href: '#safety' },
             { label: 'Questions', href: '#faq' }
           ].map((item) => (
             <a
@@ -332,7 +308,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   textWrap: 'pretty'
                 }}
               >
-                Turn handwritten outpatient prescriptions into checked daily schedules, verify cumulative drug ceilings against the Indian Pharmacopoeia, and keep family caregivers synchronized at home.
+                Turn prescriptions and discharge summaries into checked daily schedules, see what each medicine treats, and audit safe daily drug ceilings before taking a dose.
               </p>
 
               <div className="flex flex-wrap items-center gap-5">
@@ -365,7 +341,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           {/* Interactive 5-Tab Medical Record File Stack (One-Motif Hero Anchor) */}
           <div className="pt-2">
             {/* Folder Tabs Row */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-1.5 items-end" role="tablist" aria-label="CareBridge Clinical Record Tabs">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5 items-end" role="tablist" aria-label="CareBridge Clinical Record Tabs">
               {CLINICAL_FOLDERS.map((folder, idx) => {
                 const isSelected = idx === activeFolderIdx;
                 return (
@@ -434,8 +410,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <div
                   className="p-4 space-y-1.5"
                   style={{
-                    backgroundColor: activeFolder.id === 'circle' ? '#0c2920' : '#ffffff',
-                    color: activeFolder.id === 'circle' ? '#f4f7f5' : '#0d1f18'
+                    backgroundColor: '#ffffff',
+                    color: '#0d1f18'
                   }}
                 >
                   <p className="m-0 font-semibold" style={{ fontSize: 'var(--step-small)' }}>
@@ -445,7 +421,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     className="m-0"
                     style={{
                       fontSize: 'var(--step-small)',
-                      color: activeFolder.id === 'circle' ? '#c2dbd0' : '#3b5349'
+                      color: '#3b5349'
                     }}
                   >
                     {activeFolder.detailSecondary}
@@ -458,8 +434,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     onClick={() => triggerFolderAction(activeFolder.actionType)}
                     className="tactile-btn cb-motif-btn inline-flex items-center gap-2 px-5 py-3 font-bold cursor-pointer"
                     style={{
-                      backgroundColor: activeFolder.id === 'circle' ? '#34d399' : '#0c2920',
-                      color: activeFolder.id === 'circle' ? '#062016' : '#f4f7f5',
+                      backgroundColor: '#0c2920',
+                      color: '#f4f7f5',
                       fontSize: 'var(--step-small)'
                     }}
                   >
@@ -572,7 +548,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 30 days at home
               </h3>
               <p className="m-0 pt-4" style={{ fontSize: 'var(--step-small)', color: '#cfe2d9', maxWidth: '42ch' }}>
-                Then the recovery plan guides daily doses, sends two-way cellular alerts, updates remote family caregivers, and keeps red-flag thresholds within reach.
+                Then the recovery plan tracks daily doses, shows what each medicine is used for, and keeps red-flag symptoms within reach.
               </p>
             </div>
           </div>
@@ -616,7 +592,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="m-0"
                 style={{ fontSize: 'var(--step-body)', lineHeight: 1.6, color: 'var(--cb-muted)', maxWidth: '52ch' }}
               >
-                Inside our Split-Horizon view, tapping any medicine zooms straight to that verbatim snippet on the slip so a patient, caregiver, or counter pharmacist confirms the match in seconds.
+                Inside our Split-Horizon view, tapping any medicine zooms straight to that verbatim snippet on the slip so a patient or counter pharmacist confirms the match in seconds.
               </p>
 
               <button
@@ -747,9 +723,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        {/* SECTION 3 — FAMILY CARE CIRCLE & FIVE BENCHMARK TILES (#evidence) */}
+        {/* SECTION 3 — BUILT-IN SAFETY & ILLNESS CROSS-CHECK (#safety) */}
         <section
-          id="evidence"
+          id="safety"
           style={{
             backgroundColor: 'var(--cb-surface)',
             color: 'var(--cb-ink)',
@@ -758,12 +734,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           }}
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-            {/* Left Column: Family Caregiver Documentary Frame + Remote Care Truth */}
             <div className="lg:col-span-5 space-y-5 cb-reveal">
               <figure className="m-0 cb-motif-frame overflow-hidden">
                 <img
                   src="/images/family-care.jpg"
-                  alt="Adult Indian daughter helping her father sort daily tablets at morning table"
+                  alt="Reviewing daily tablet organizer and prescription notes at table"
                   width={1200}
                   height={900}
                   loading="lazy"
@@ -775,18 +750,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="m-0 font-bold"
                 style={{ fontSize: 'var(--step-lead)', lineHeight: 1.15 }}
               >
-                Live family visibility
+                Cross-check what it treats
               </h3>
 
               <p
                 className="m-0"
                 style={{ fontSize: 'var(--step-body)', lineHeight: 1.55, color: 'var(--cb-muted)', maxWidth: '46ch' }}
               >
-                Enrolled relatives connect through the Care Circle directory using the patient MRN. Every logged tablet stamps a shared audit trail, and unlogged morning doses trigger SMS alerts automatically.
+                Every recognized medicine shows the illness it is actually used for alongside your slip. If a scanned drug does not match your diagnosis, CareBridge flags it immediately for verification.
               </p>
             </div>
 
-            {/* Right Column: Dense Filled Tiles Across Validated Clinical Vignettes */}
             <div className="lg:col-span-7 space-y-6 cb-reveal" style={{ '--delay': '100ms' } as React.CSSProperties}>
               <h2
                 className="m-0 font-extrabold"
@@ -798,44 +772,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   maxWidth: '16ch'
                 }}
               >
-                Tested on five cases
+                Built to catch errors
               </h2>
 
               <p
                 className="m-0"
                 style={{ fontSize: 'var(--step-body)', lineHeight: 1.55, color: 'var(--cb-muted)', maxWidth: '52ch' }}
               >
-                Measured automatically across cardiac, endocrine, orthopedic, pediatric, and geriatric discharge summaries inside our clinical evaluation suite.
+                Handwritten prescriptions are never treated as blindly accurate. CareBridge combines six verification layers before anything becomes a confirmed routine.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {/* Wide Lead Highlight Tile */}
-                <div
-                  className="sm:col-span-2 p-6 flex flex-col justify-between min-h-[144px]"
-                  style={{ backgroundColor: 'var(--cb-forest)', color: '#ffffff' }}
-                >
-                  <h3 className="m-0 font-extrabold tabular-nums" style={{ fontSize: 'var(--step-lead)', lineHeight: 1.05 }}>
-                    98.1% F1 Score
-                  </h3>
-                  <span style={{ fontSize: 'var(--step-small)', color: '#cfe2d9' }}>
-                    100% hallucination prevention across all verified vignettes
-                  </span>
-                </div>
-
-                {BENCHMARK_TILES.map((tile) => (
+                {SAFETY_CHECKS.map((item) => (
                   <div
-                    key={tile.name}
+                    key={item.name}
                     className="p-5 flex flex-col justify-between min-h-[144px]"
                     style={{ backgroundColor: '#ffffff', color: 'var(--cb-ink)' }}
                   >
                     <span className="font-bold block" style={{ fontSize: 'var(--step-small)', lineHeight: 1.25 }}>
-                      {tile.name}
+                      {item.name}
                     </span>
                     <span
-                      className="font-semibold tabular-nums pt-4 block"
-                      style={{ fontSize: 'var(--step-small)', color: 'var(--cb-accent-text)' }}
+                      className="pt-4 block"
+                      style={{ fontSize: 'var(--step-small)', color: 'var(--cb-muted)', lineHeight: 1.4 }}
                     >
-                      {tile.metric}
+                      {item.detail}
                     </span>
                   </div>
                 ))}
@@ -844,11 +805,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div>
                 <button
                   type="button"
-                  onClick={onOpenBenchmarks}
+                  onClick={onOpenScanner}
                   className="cb-text-link font-bold bg-transparent p-0 cursor-pointer inline-flex items-center gap-2"
                   style={{ color: 'var(--cb-ink)', fontSize: 'var(--step-small)' }}
                 >
-                  <span>Inspect full benchmark matrix</span>
+                  <span>Open Document Scanner</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -989,16 +950,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <div className="flex flex-wrap items-center gap-6">
               <p className="m-0" style={{ fontSize: 'var(--step-body)', color: '#cde2d8', maxWidth: '52ch' }}>
-                Enters the Split-Horizon recovery portal with the live KIET clinic prescription preloaded. Need family proxy or clinician access?
+                Enters the Split-Horizon recovery portal with a sample clinic prescription preloaded. Ready to scan your own slip?
               </p>
 
               <button
                 type="button"
-                onClick={onOpenSignIn}
+                onClick={onOpenScanner}
                 className="cb-text-link font-bold bg-transparent p-0 cursor-pointer inline-flex items-center gap-1.5"
                 style={{ color: '#6ee7b7', fontSize: 'var(--step-small)' }}
               >
-                <span>Choose Patient, Caregiver, or Clinician role</span>
+                <span>Open Document Scanner</span>
                 <Check className="w-4 h-4" />
               </button>
             </div>
@@ -1040,14 +1001,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   Post-Discharge Prescription Validation &amp; Home Recovery
                 </p>
                 <p className="m-0" style={{ fontSize: 'var(--step-small)', color: '#a8c6b8' }}>
-                  &copy; {new Date().getFullYear()} CareBridge &mdash; Outpatient &amp; family care coordination.
+                  &copy; {new Date().getFullYear()} CareBridge &mdash; Post-Discharge Validation &amp; Home Recovery
                 </p>
               </div>
             </div>
 
             <div className="md:col-span-4 space-y-1" style={{ fontSize: 'var(--step-small)', color: '#a8c6b8' }}>
               <p className="m-0">
-                Safety figures reflect evaluation across five clinical case summaries.
+                Cross-checks medications against Indian and OpenFDA references.
               </p>
               <p className="m-0">
                 For informational guidance; confirm dosage changes with your clinician.
