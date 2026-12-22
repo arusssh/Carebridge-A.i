@@ -11,11 +11,35 @@ import {
 
 import { 
   FALLBACK_PRESETS, 
-  generateResilientCarePlan,
   parseClinicalTextFallback
 } from './resilientEngine';
 
 const API_BASE = '/api';
+
+export class ApiError extends Error {
+  status: number;
+  isInvalidDocument: boolean;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.isInvalidDocument = status === 422;
+  }
+}
+
+async function readErrorDetail(res: Response, fallbackMsg: string): Promise<string> {
+  try {
+    const body = await res.json();
+    if (body && typeof body.detail === 'string' && body.detail.trim()) {
+      return body.detail.trim();
+    }
+    if (body && typeof body.error === 'string' && body.error.trim()) {
+      return body.error.trim();
+    }
+  } catch {}
+  return fallbackMsg;
+}
 
 export interface IngestResponse {
   care_plan: CarePlan;
@@ -50,25 +74,33 @@ export async function ingestDocument(data: {
   preset_id?: string;
   document_title?: string;
 }): Promise<IngestResponse> {
+  let res: Response;
   try {
-    const res = await fetch(`${API_BASE}/ingest`, {
+    res = await fetch(`${API_BASE}/ingest`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
-    if (res.ok) {
-      const result = await res.json();
-      try {
-        localStorage.setItem('carebridge_active_plan', JSON.stringify(result));
-      } catch (e) {}
-      return result;
-    }
   } catch (e) {
-    console.warn("[CareBridge] Ingest API unreachable, using resilient local parser", e);
+    console.warn("[CareBridge] Ingest API unreachable, using validated local parser", e);
+    return parseClinicalTextFallback(data.raw_text, data.patient_name, data.preset_id);
   }
 
-  // Resilient fallback that parses the actual clinical text or selected vignette
-  return parseClinicalTextFallback(data.raw_text, data.patient_name, data.preset_id);
+  if (res.ok) {
+    const result = await res.json();
+    try {
+      localStorage.setItem('carebridge_active_plan', JSON.stringify(result));
+    } catch (e) {}
+    return result;
+  }
+
+  const detail = await readErrorDetail(
+    res,
+    res.status === 422
+      ? 'Invalid document: please provide a valid medical prescription or discharge summary.'
+      : `Unable to process document (HTTP ${res.status}).`
+  );
+  throw new ApiError(detail, res.status);
 }
 
 export async function fetchCarePlan(planId: string): Promise<IngestResponse> {
@@ -86,8 +118,7 @@ export async function fetchCarePlan(planId: string): Promise<IngestResponse> {
     } catch (e) {}
   }
 
-  const dummyFile = new File(["Prescription"], "prescription.png", { type: "image/png" });
-  return generateResilientCarePlan(dummyFile, "Arjun");
+  throw new ApiError('Care plan not found. Please scan or enter a medical document first.', 404);
 }
 
 export async function validateItem(
@@ -384,13 +415,12 @@ export async function fetchGeminiConfig(): Promise<{
   return {
     has_key: Boolean(key),
     key_preview: key.length > 10 ? `${key.substring(0, 6)}...${key.substring(key.length - 4)}` : "",
-    active_model: "Google Gemini 3.5 Flash-Lite (Vision & Handwriting Optimized)",
+    active_model: "Google Gemini 2.5 Flash (Vision & Handwriting)",
     supported_models: [
-      "gemini-3.5-flash-lite",
-      "gemini-3.5-flash",
       "gemini-2.5-flash",
-      "gemini-1.5-flash",
-      "gemini-1.5-pro"
+      "gemini-2.5-flash-lite",
+      "gemini-2.0-flash",
+      "gemini-1.5-flash"
     ]
   };
 }
@@ -414,66 +444,74 @@ export async function saveGeminiConfig(apiKey: string): Promise<{
     return {
       status: "success",
       has_key: true,
-      message: "Connected to Google Gemini 3.5 Flash-Lite Vision."
+      message: "Saved Gemini API key in this browser for real-time Vision scanning."
     };
   } else {
     localStorage.removeItem('carebridge_gemini_api_key');
     return {
       status: "success",
       has_key: false,
-      message: "Disconnected. System reverted to local clinical computer vision engine."
+      message: "Removed Gemini API key from this browser."
     };
   }
 }
 
-// Option 1: File/Camera Upload & OCR (Supports Gemini 3.5 Lite, 3.5 Flash, 2.5 Flash, Resilient Fallback)
+// Option 1: Real-time File/Camera Upload & OCR (NEVER falls back to fake medical data)
 export async function uploadDocument(
   file: File, 
   patientName?: string,
   apiKey?: string,
   model?: string
 ): Promise<IngestResponse & { parsed_metadata: any }> {
+  const formData = new FormData();
+  formData.append('file', file);
+  if (patientName && patientName.trim()) {
+    formData.append('patient_name', patientName.trim());
+  }
+  if (apiKey && apiKey.trim()) {
+    formData.append('api_key', apiKey.trim());
+  }
+  if (model && model.trim()) {
+    formData.append('model', model.trim());
+  }
+
+  const headers: Record<string, string> = {};
+  if (apiKey && apiKey.trim()) {
+    headers['X-Gemini-API-Key'] = apiKey.trim();
+  }
+  if (model && model.trim()) {
+    headers['X-Gemini-Model'] = model.trim();
+  }
+
+  let res: Response;
   try {
-    const formData = new FormData();
-    formData.append('file', file);
-    if (patientName && patientName.trim()) {
-      formData.append('patient_name', patientName.trim());
-    }
-    if (apiKey && apiKey.trim()) {
-      formData.append('api_key', apiKey.trim());
-    }
-    if (model && model.trim()) {
-      formData.append('model', model.trim());
-    }
-
-    const headers: Record<string, string> = {};
-    if (apiKey && apiKey.trim()) {
-      headers['X-Gemini-API-Key'] = apiKey.trim();
-    }
-    if (model && model.trim()) {
-      headers['X-Gemini-Model'] = model.trim();
-    }
-
-    const res = await fetch(`${API_BASE}/upload-document`, {
+    res = await fetch(`${API_BASE}/upload-document`, {
       method: 'POST',
       headers,
       body: formData
     });
-
-    if (res.ok) {
-      const data = await res.json();
-      try {
-        localStorage.setItem('carebridge_active_plan', JSON.stringify(data));
-      } catch (e) {}
-      return data;
-    }
-    console.warn(`[CareBridge] Backend upload endpoint returned ${res.status}. Seamlessly engaging resilient clinical vision engine.`);
-  } catch (err) {
-    console.warn("[CareBridge] Network or endpoint unreachable. Engaging zero-failure clinical engine.", err);
+  } catch {
+    throw new ApiError(
+      'Unable to reach the document scanner service. Please check your connection and try again.',
+      503
+    );
   }
 
-  // Resilient Client-Side Engine: GUARANTEED SUCCESS
-  return generateResilientCarePlan(file, patientName, model);
+  if (res.ok) {
+    const data = await res.json();
+    try {
+      localStorage.setItem('carebridge_active_plan', JSON.stringify(data));
+    } catch (e) {}
+    return data;
+  }
+
+  const detail = await readErrorDetail(
+    res,
+    res.status === 422
+      ? 'Invalid document: please upload a valid medical prescription or discharge summary.'
+      : `Unable to scan document (HTTP ${res.status}).`
+  );
+  throw new ApiError(detail, res.status);
 }
 
 function getDefaultLocalCircle(planId: string) {

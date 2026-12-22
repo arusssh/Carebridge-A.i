@@ -107,7 +107,7 @@ class AIExtractor:
         You are CareBridge AI, a clinical information extraction companion.
         Extract healthcare information from the provided document into a structured JSON schema.
         IMPORTANT CLINICAL SAFETY & EXTRACTION RULES:
-        1. Decipher handwritten prescriptions with high precision (e.g. Tab. Coldact Plus, Tab. Fevastin Plus, dosages, frequency like 1 TDS / Three times daily, and duration).
+        1. Extract ONLY what is explicitly present in the provided text — NEVER invent patient names, doctor names, medications, dosages, or advice.
         2. In pre-printed prescription pads, do NOT include blank template checklist items (such as Haemogram, KFT, LFT, Lipid Profile, Ultrasound, etc.) as active tasks or tests unless explicitly ordered or checked by the doctor.
         3. NEVER invent, hallucinate, or guess missing medication dosages or timing. If missing, record as "UNKNOWN" or "As directed by physician".
         4. Preserve the exact source_snippet for each extracted item.
@@ -146,15 +146,12 @@ class AIExtractor:
         """
 
         candidate_models = [
-            "gemini-3.5-flash-lite", 
-            "gemini-3.5-lite", 
-            "gemini-3.5-flash", 
-            "gemini-2.5-flash", 
-            "gemini-1.5-flash", 
-            "gemini-2.0-flash", 
-            "gemini-1.5-pro"
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite",
+            "gemini-2.0-flash",
+            "gemini-1.5-flash",
         ]
-        if preferred_model and preferred_model.strip():
+        if preferred_model and preferred_model.strip().lower() in candidate_models:
             p_model = preferred_model.strip().lower()
             models_to_try = [p_model] + [m for m in candidate_models if m != p_model]
         else:
@@ -192,11 +189,12 @@ class AIExtractor:
 
     HANDWRITING_SIGNATURES: List[Tuple[str, str]] = [
         # (regex signature for doctor cursive handwriting, canonical key in KNOWN_PRESCRIPTION_DRUGS)
-        (r"\b(?:omo[mn][ao]t(?:\s+dey)?|feuaue|fenauc|fevacin|fevastin|fevac)\b", "fevastin"),
-        (r"\b(?:popco(?:\s+nmd)?|nmd|umps|coldact|caldact(?:\s+pue)?)\b", "coldact"),
+        (r"\b(?:omo[mn][ao]t\s+dey|feuaue|fenauc|fevacin|fevastin)\b", "fevastin"),
+        (r"\b(?:coldact|caldact(?:\s+pue)?)\b", "coldact"),
         (r"\b(?:augmentin|amox|amoxyclav)\b", "augmentin"),
         (r"\b(?:pantocid|pantop|pan-d|pan\s*40)\b", "pantocid"),
-        (r"\b(?:dolo|crocin|calpol|paracetamol)\b", "dolo"),
+        (r"\b(?:dolo|crocin|calpol)\b", "dolo"),
+        (r"\b(?:paracetamol)\b", "paracetamol"),
         (r"\b(?:grilinctus|ascoril|benadryl)\b", "grilinctus"),
         (r"\b(?:cetirizine|cetzine|levocet|montair)\b", "cetirizine")
     ]
@@ -500,16 +498,16 @@ class AIExtractor:
 
         # Frequency detection (translate doctor shorthand)
         freq = "Once daily"
-        if re.search(r"1\s*[-–]\s*0\s*[-–]\s*1|\btwice daily|twice a day|bid\b", clean_line, re.IGNORECASE):
+        if re.search(r"1\s*[-–]\s*0\s*[-–]\s*1|\btwice daily|twice a day|\bbid\b|\bbd\b", clean_line, re.IGNORECASE):
             freq = "Twice daily (Morning & Night with food)"
-        elif re.search(r"1\s*[-–]\s*1\s*[-–]\s*1|\bthree times daily|tid|tds\b", clean_line, re.IGNORECASE):
+        elif re.search(r"1\s*[-–]\s*1\s*[-–]\s*1|\bthree times daily|\btid\b|\btds\b", clean_line, re.IGNORECASE):
             freq = "Three times daily (Morning, Noon & Night)"
-        elif re.search(r"1\s*[-–]\s*0\s*[-–]\s*0|\bonce daily|daily|od|every morning\b", clean_line, re.IGNORECASE):
-            freq = "Once daily in the morning"
-        elif re.search(r"0\s*[-–]\s*0\s*[-–]\s*1|\bhs|at bedtime|night\b", clean_line, re.IGNORECASE):
+        elif re.search(r"0\s*[-–]\s*0\s*[-–]\s*1|\bhs\b|at bedtime|night\b", clean_line, re.IGNORECASE):
             freq = "Once daily at bedtime"
         elif re.search(r"0\s*[-–]\s*1\s*[-–]\s*0", clean_line, re.IGNORECASE):
             freq = "Once daily in the afternoon"
+        elif re.search(r"1\s*[-–]\s*0\s*[-–]\s*0|\bonce daily|daily|\bod\b|every morning\b", clean_line, re.IGNORECASE):
+            freq = "Once daily in the morning"
         elif re.search(r"\bevery (\d+) hours\b", clean_line, re.IGNORECASE):
             freq = re.search(r"\bevery \d+ hours\b", clean_line, re.IGNORECASE).group(0)
         elif is_prn:
@@ -589,11 +587,11 @@ class AIExtractor:
             med_name = sec_match[1]
             purpose_text = sec_match[3]
         elif not known_match:
-            # Check for doctor cursive OCR artifacts
-            if re.search(r"\b(?:omo[mn][ao]t|dey|duey|fevacin|fevac|feuaue|fenauc)\b", med_name, re.IGNORECASE):
+            # Check for unmistakable doctor cursive OCR artifacts only
+            if re.search(r"\b(?:omo[mn][ao]t\s+dey|fevacin|feuaue|fenauc)\b", med_name, re.IGNORECASE):
                 med_name = "Fevastin Plus"
                 purpose_text = "Antipyretic and analgesic for fever, headache & bodyache"
-            elif re.search(r"\b(?:popco|nmd|umps|caldact)\b", med_name, re.IGNORECASE):
+            elif re.search(r"\b(?:caldact)\b", med_name, re.IGNORECASE):
                 med_name = "Coldact Plus"
                 purpose_text = "Relief of common cold, nasal congestion, runny nose & bodyache"
             else:

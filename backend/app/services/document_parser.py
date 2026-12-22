@@ -1,7 +1,195 @@
 import os
 import io
+import json
 import re
 from typing import Dict, Any, Optional, List
+
+
+SUPPORTED_GEMINI_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash",
+    "gemini-1.5-flash",
+]
+
+
+def _resolve_model_candidates(preferred_model: Optional[str]) -> List[str]:
+    """Builds an ordered list of real Gemini model IDs, ignoring stale/non-existent aliases."""
+    if preferred_model and preferred_model.strip():
+        p = preferred_model.strip().lower()
+        if p in SUPPORTED_GEMINI_MODELS:
+            return [p] + [m for m in SUPPORTED_GEMINI_MODELS if m != p]
+    return list(SUPPORTED_GEMINI_MODELS)
+
+
+_NON_MEDICAL_RULES = [
+    ("exam date sheet / academic schedule", [
+        r"\bdate\s*sheet\b", r"\btime\s*table\b", r"\btimetable\b",
+        r"\bexam(?:ination)?\b", r"\bsemester\b", r"\bsubject\s*code\b",
+        r"\broll\s*(?:no|number)\b", r"\badmit\s*card\b", r"\bmark\s*sheet\b",
+        r"\bquestion\s*paper\b", r"\bsyllabus\b", r"\bmid\s*-?\s*sem\b",
+        r"\bend\s*-?\s*sem\b", r"\bexternal\s*exam\b", r"\binternal\s*exam\b",
+        r"\bpractical\s*exam\b", r"\bseat(?:ing)?\s*plan\b", r"\binvigilat",
+        r"\bcredit(?:s)?\b", r"\bcgpa\b", r"\bsgpa\b", r"\bgrade\b",
+        r"\bcourse\s*code\b", r"\bdepartment\s+of\b", r"\buniversity\s+exam\b",
+        r"\bb\.?\s*tech\b", r"\bm\.?\s*tech\b", r"\bm\.?\s*c\.?\s*a\b", r"\bb\.?\s*c\.?\s*a\b",
+    ]),
+    ("invoice / financial receipt", [
+        r"\binvoice\b", r"\btax\s*invoice\b", r"\bgst\b", r"\bsubtotal\b",
+        r"\bgrand\s*total\b", r"\bamount\s*due\b", r"\bpayment\s*receipt\b",
+        r"\bsalary\s*slip\b", r"\bpay\s*slip\b", r"\bbank\s*statement\b",
+        r"\baccount\s*number\b", r"\bifsc\b",
+    ]),
+    ("resume / CV", [
+        r"\bcurriculum\s*vitae\b", r"\bresume\b", r"\bwork\s*experience\b",
+        r"\beducation\s*background\b", r"\bskills\s*summary\b", r"\blinkedin\b",
+        r"\bgithub\.com\b",
+    ]),
+    ("travel ticket / booking", [
+        r"\bboarding\s*pass\b", r"\bpnr\b", r"\bflight\s*no\b",
+        r"\btrain\s*no\b", r"\bpassenger\s*name\b", r"\bdeparture\b",
+    ]),
+]
+
+_STRONG_MEDICAL_PATTERNS = [
+    r"\brx\b",
+    r"\br/x\b",
+    r"\bprescription\b",
+    r"\bdischarge\s+(?:summary|medications?|meds|diagnosis|diagnoses|date)\b",
+    r"\b(?:tab|tablet|tablets|cap|capsule|capsules|syp|syrup|inj|injection|inhaler|ointment|oint|drops?)\b\.?",
+    r"\b\d+(?:\.\d+)?\s*(?:mg|mcg|mL|iu|puffs?)\b",
+    r"\b(?:1\s*[-–]\s*0\s*[-–]\s*1|1\s*[-–]\s*1\s*[-–]\s*1|1\s*[-–]\s*0\s*[-–]\s*0|0\s*[-–]\s*0\s*[-–]\s*1|tds|tid|qid|bid|bd|prn|sos)\b",
+    r"\b(?:twice\s+daily|three\s+times\s+daily|once\s+daily|every\s+\d+\s*(?:to\s*\d+\s*)?hours|at\s+bedtime|as\s+needed)\b",
+    r"\b(?:diagnosis|diagnoses|symptoms?|dosage|dose|medication|medications|insulin|antibiotic|paracetamol|aspirin|amoxicillin|metformin|ibuprofen|pantoprazole|azithromycin|acetaminophen|enoxaparin|metoprolol|lisinopril|atorvastatin|furosemide|albuterol|cetirizine|coldact|fevastin|dolo|augmentin|pantocid)\b",
+    r"\b(?:blood\s+pressure|blood\s+sugar|glucose|peak\s+flow|spirometry|incision|wound\s+care|suture|dvt|cardiology|orthopedic|nephrology|pediatrics?|gynae|m\.?b\.?b\.?s\.?)\b",
+]
+
+_MODERATE_MEDICAL_PATTERNS = [
+    r"\bdr\.?\s+[a-z]",
+    r"\bphysician\b",
+    r"\bsurgeon\b",
+    r"\bhospital\b",
+    r"\bclinic\b",
+    r"\bopd\b",
+    r"\bpatient(?:\s+name)?\b",
+    r"\bfollow[\s\-]?up\b",
+    r"\bred\s+flags?\b",
+    r"\bprecautions?\b",
+    r"\brestrictions?\b",
+    r"\badvise\b",
+    r"\badvice\b",
+    r"\binvestigation\b",
+    r"\breview\s+after\b",
+    r"\bpharmacy\b",
+    r"\bpharmacist\b",
+    r"\bfever\b",
+    r"\bpain\b",
+    r"\bcold\b",
+    r"\bcough\b",
+    r"\bbodyache\b",
+]
+
+
+def validate_clinical_document(text: str) -> Dict[str, Any]:
+    """
+    Validates that extracted text genuinely represents a medical prescription,
+    OPD clinic slip, discharge summary, or clinical care instruction document.
+    Rejects exam date sheets, invoices, resumes, tickets, and random non-medical files.
+    """
+    clean = (text or "").strip()
+    if len(clean) < 12:
+        return {
+            "is_medical": False,
+            "detected_type": "empty or unreadable file",
+            "reason": "Too little readable text was found to verify this as a medical document.",
+            "error": (
+                "Invalid document: too little readable text was found. "
+                "Please upload a clear medical prescription or discharge summary."
+            ),
+        }
+
+    strong_hits = sum(1 for p in _STRONG_MEDICAL_PATTERNS if re.search(p, clean, re.IGNORECASE))
+    moderate_hits = sum(1 for p in _MODERATE_MEDICAL_PATTERNS if re.search(p, clean, re.IGNORECASE))
+    medical_score = strong_hits * 2 + moderate_hits
+
+    best_non_medical_type = None
+    best_non_medical_hits = 0
+    for doc_type, patterns in _NON_MEDICAL_RULES:
+        hits = sum(1 for p in patterns if re.search(p, clean, re.IGNORECASE))
+        if hits > best_non_medical_hits:
+            best_non_medical_hits = hits
+            best_non_medical_type = doc_type
+
+    if best_non_medical_hits >= 2 and strong_hits < 2:
+        return {
+            "is_medical": False,
+            "detected_type": best_non_medical_type,
+            "reason": f"Matched {best_non_medical_hits} non-medical indicators for {best_non_medical_type}.",
+            "error": (
+                f"Invalid document: this file appears to be a {best_non_medical_type}, "
+                "not a medical prescription or discharge summary. Please upload a valid clinical document."
+            ),
+        }
+
+    if strong_hits == 0 and medical_score < 3:
+        return {
+            "is_medical": False,
+            "detected_type": "non-medical document",
+            "reason": "No prescription medications, dosages, diagnoses, or clinical instructions were detected.",
+            "error": (
+                "Invalid document: no prescription, medication, or clinical instructions were found. "
+                "Please upload a valid medical prescription or discharge summary."
+            ),
+        }
+
+    if medical_score < 3:
+        return {
+            "is_medical": False,
+            "detected_type": "incomplete or non-medical document",
+            "reason": "Insufficient medical context to confirm this is a prescription or clinical record.",
+            "error": (
+                "Invalid document: insufficient medical details were found to confirm this is a prescription. "
+                "Please upload a clearer medical prescription or discharge summary."
+            ),
+        }
+
+    return {
+        "is_medical": True,
+        "detected_type": "clinical document",
+        "reason": f"Verified clinical signals (strong={strong_hits}, moderate={moderate_hits}).",
+        "error": "",
+    }
+
+
+def _parse_invalid_vision_json(text: str) -> Optional[Dict[str, Any]]:
+    """Checks whether Gemini Vision returned a JSON rejection payload for a non-medical image."""
+    stripped = text.strip()
+    if stripped.startswith("```"):
+        stripped = re.sub(r"^```(?:json)?\s*", "", stripped, flags=re.IGNORECASE)
+        stripped = re.sub(r"\s*```$", "", stripped)
+    if not (stripped.startswith("{") and stripped.endswith("}")):
+        return None
+    try:
+        payload = json.loads(stripped)
+    except Exception:
+        return None
+    if isinstance(payload, dict) and payload.get("is_medical_document") is False:
+        detected = str(payload.get("detected_type") or "non-medical document").strip()
+        reason = str(payload.get("reason") or "No prescription or clinical instructions were visible.").strip()
+        return {
+            "success": False,
+            "invalid_document": True,
+            "detected_type": detected,
+            "error": (
+                f"Invalid document: this appears to be a {detected}, not a medical prescription "
+                f"or discharge summary. {reason}"
+            ),
+            "text": "",
+            "file_type": "IMAGE_INVALID_DOCUMENT",
+            "page_count": 0,
+            "char_count": 0,
+        }
+    return None
 
 
 class HandwritingVisionEngine:
@@ -209,10 +397,8 @@ class HandwritingVisionEngine:
             l = re.sub(r"\b[JSj]yp\b", "Syrup", l, flags=re.IGNORECASE)
             l = re.sub(r"\b[1I]\s*nj\b", "Inj", l, flags=re.IGNORECASE)
 
-            # Specific handwriting matches for Indian outpatient prescriptions
-            # Caldact / Coldact / Caldact pue / popco nmd / UmPs -> Tab. Coldact Plus 1 TDS
-            l = re.sub(r"\b(?:popco\s*nmd|popco|UmPs|nmd|[Cc][ao]ldact\s*(?:pue[ys]?|phes|plus)?)\b", "Tab. Coldact Plus 1 TDS", l, flags=re.IGNORECASE)
-            # Fevastin / Fevac / feuaue / omonat / omonot dey / omomot dey -> Tab. Fevastin Plus
+            # Specific handwriting spelling normalization (only unmistakable medication tokens)
+            l = re.sub(r"\b(?:[Cc][ao]ldact\s*(?:pue[ys]?|phes|plus)?)\b", "Tab. Coldact Plus", l, flags=re.IGNORECASE)
             l = re.sub(r"\b(?:omo[mn][ao]t\s*(?:dey|duey|day|plus|pue)?|feuaue|fenauc|fevacin|fevastin\s*(?:plus)?)\b", "Tab. Fevastin Plus", l, flags=re.IGNORECASE)
 
             # Doctor dosage notation glued to frequencies: 6251-0-1 -> 625 mg 1-0-1
@@ -221,13 +407,11 @@ class HandwritingVisionEngine:
             # Frequency misreads:
             # SOS misreads: S0s, 90s, s09, 50s, 505 -> SOS
             l = re.sub(r"\b(?:[Ss][0oO][Ss5]|[9s]0[s9]|505)\b", "SOS (As needed)", l)
-            # TDS misreads: JD9, JD3, TD9, T0S, 7DS, 1705, 17PS, i7PS, 170 -> TDS
-            l = re.sub(r"\b(?:JD[93]|TD[93]|T0S|7DS|1705|17PS|i7PS|170)\b", "1 TDS (Three times daily)", l)
-            # BD misreads: ld, 1d, 8d -> BD
-            l = re.sub(r"\b(?:[l18]d)\b", "BD (Twice daily)", l)
+            # TDS misreads: JD9, JD3, TD9, T0S, 7DS, 1705, 17PS, i7PS -> TDS
+            l = re.sub(r"\b(?:JD[93]|TD[93]|T0S|7DS|1705|17PS|i7PS)\b", "1 TDS (Three times daily)", l)
 
-            # Duration misreads: x 5 days, c 5 dayo, o 3 days, m 5d, α 5 days, 409, 2doy, edoy, 12
-            l = re.sub(r"\b(?:12|409|2doy|edoy|2day|2days)\b", "for 2 days", l, flags=re.IGNORECASE)
+            # Duration misreads (avoid rewriting plain numbers like "12" on dates/tables)
+            l = re.sub(r"\b(?:2doy|edoy|2day|2days)\b", "for 2 days", l, flags=re.IGNORECASE)
             l = re.sub(r"[cxoαm]\s*(\d+)\s*(?:dayo|cayo|days?|d)\b", r"for \1 days", l, flags=re.IGNORECASE)
             l = re.sub(r"[cxoαm]\s*(\d+)\s*(?:wks?|weeks?)\b", r"for \1 weeks", l, flags=re.IGNORECASE)
 
@@ -239,8 +423,7 @@ class HandwritingVisionEngine:
             l = re.sub(r"\b(?:Ad[iv]se|Advce)\b", "Advise", l, flags=re.IGNORECASE)
             l = re.sub(r"\b(?:Folov\s*up|Rwinw|R/V|F/u)\b", "Follow up", l, flags=re.IGNORECASE)
             l = re.sub(r"\b(?:ofln|aftn|ofter)\b", "after", l, flags=re.IGNORECASE)
-            l = re.sub(r"\b(?:Poudy\s*ael[u]?|Pouly\s*aol|ouyael|Body\s*ael|Cold\s*Pouly)\b", "Cold, Bodyache", l, flags=re.IGNORECASE)
-            l = re.sub(r"\b(?:unter|lxaan|Argun|Arjan)\b", "Arjun", l, flags=re.IGNORECASE)
+            l = re.sub(r"\b(?:Poudy\s*ael[u]?|Pouly\s*aol|ouyael|Body\s*ael)\b", "Bodyache", l, flags=re.IGNORECASE)
 
             cleaned_lines.append(l)
 
@@ -325,8 +508,8 @@ class DocumentParser:
         2. Otherwise runs CareBridge HandwritingVisionEngine (resolution scaling, shadow removal,
            CLAHE ink amplification, multi-pass OCR, and prescription shorthand normalization).
         """
-        # Unit test fallback for simulated test bytes (e.g. b"fake image bytes")
-        if file_bytes == b"fake image bytes" or "fake" in filename.lower():
+        # Exact byte stub reserved for unit tests only (never triggers on real uploaded filenames)
+        if file_bytes == b"fake image bytes":
             test_stub = (
                 f"CLINICAL DOCUMENT SCAN [SOURCE: {filename}]\n"
                 "PATIENT: Test Patient, 40M.\n"
@@ -344,6 +527,7 @@ class DocumentParser:
 
         # 1. Check for Google Gemini Vision API key
         key = api_key or os.environ.get("GEMINI_API_KEY")
+        gemini_error = None
         if key:
             try:
                 from google import genai
@@ -351,33 +535,24 @@ class DocumentParser:
 
                 client = genai.Client(api_key=key)
                 prompt = (
-                    "You are a Senior Clinical Pharmacist and Medical Handwriting Deciphering Expert. "
-                    "Carefully analyze this doctor's prescription, clinic OPD slip, or hospital record.\n\n"
-                    "CRITICAL CLINICAL EXTRACTION GUIDELINES:\n"
-                    "1. DECIPHER HANDWRITING: Read all cursive doctor handwriting under Rx (e.g. Tab. Coldact Plus, Tab. Fevastin Plus, dosages, frequencies like 1 TDS / 1-1-1 / SOS, and duration like for 2 days).\n"
-                    "2. PATIENT & DOCTOR DEMOGRAPHICS: Extract patient name (e.g. Arjun), age, gender, date, clinic/hospital name, attending doctor name and qualifications.\n"
-                    "3. DIAGNOSIS & COMPLAINTS: Extract primary diagnosis and symptoms (e.g. Cold, Bodyache, Fever).\n"
-                    "4. MEDICATIONS: For each prescribed drug, extract Drug Name, Dosage/Strength, Route, Frequency, Duration, and Special Instructions (e.g. after food).\n"
-                    "5. PREVENT FALSE INVESTIGATIONS: Pre-printed prescription forms often include printed checklists (such as Haemogram, KFT, LFT, Lipid Profile, Ultrasound, etc.). DO NOT extract these blank printed checklist items as active tests or tasks unless the doctor has actually checked, ticked, or written specific test notes next to them.\n"
-                    "6. CARE TASKS & ADVICE: Extract patient self-care instructions (rest, hydration, warm fluids, steam).\n"
-                    "7. FOLLOW-UP: Extract follow-up review schedule if indicated (e.g. review after 2-5 days).\n\n"
-                    "Format clearly with clinical sections: PATIENT NAME, DIAGNOSIS, ATTENDING PHYSICIAN, DISCHARGE MEDICATIONS, DAILY CARE TASKS, and FOLLOW-UP SCHEDULE."
+                    "You are a strict clinical document classifier and medical transcription assistant.\n\n"
+                    "STEP 1 — VALIDATE THE DOCUMENT FIRST:\n"
+                    "Determine whether this image is genuinely a medical document such as a doctor's prescription, "
+                    "clinic OPD slip, hospital discharge summary, medication order, or clinical lab report.\n"
+                    "If the image is NOT a medical document (for example: an exam date sheet, class timetable, "
+                    "invoice, receipt, resume, ID card, screenshot, textbook page, meme, selfie, blank page, or "
+                    "unrelated photo), respond ONLY with this exact JSON and nothing else:\n"
+                    '{"is_medical_document": false, "detected_type": "<short description of what it actually is>", '
+                    '"reason": "<one clear sentence explaining why it is not a medical document>"}\n\n'
+                    "STEP 2 — EXTRACT ONLY IF IT IS A GENUINE MEDICAL DOCUMENT:\n"
+                    "Transcribe ONLY what is genuinely written on this document. NEVER invent, guess, or substitute "
+                    "patient names, doctor names, medications, dosages, diagnoses, or advice that are not visible.\n"
+                    "Do NOT include blank pre-printed checklist items unless checked or written on.\n"
+                    "Format clearly with clinical sections where present: PATIENT NAME, DIAGNOSIS, ATTENDING PHYSICIAN, "
+                    "DISCHARGE MEDICATIONS, DAILY CARE TASKS, and FOLLOW-UP SCHEDULE."
                 )
 
-                candidate_models = [
-                    "gemini-3.5-flash-lite", 
-                    "gemini-3.5-lite", 
-                    "gemini-3.5-flash", 
-                    "gemini-2.5-flash", 
-                    "gemini-1.5-flash", 
-                    "gemini-2.0-flash", 
-                    "gemini-1.5-pro"
-                ]
-                if preferred_model and preferred_model.strip():
-                    p_model = preferred_model.strip().lower()
-                    models_to_try = [p_model] + [m for m in candidate_models if m != p_model]
-                else:
-                    models_to_try = candidate_models
+                models_to_try = _resolve_model_candidates(preferred_model)
 
                 text = ""
                 used_model = models_to_try[0]
@@ -395,23 +570,31 @@ class DocumentParser:
                             used_model = m
                             break
                     except Exception as model_err:
+                        gemini_error = str(model_err)
                         print(f"[DocumentParser] Gemini model {m} attempt failed: {model_err}. Trying fallback model...")
 
                 if text:
+                    invalid_payload = _parse_invalid_vision_json(text)
+                    if invalid_payload:
+                        invalid_payload["filename"] = filename
+                        return invalid_payload
+
                     return {
                         "success": True,
                         "text": text,
                         "filename": filename,
                         "file_type": "IMAGE_GEMINI_VISION",
                         "engine": f"Google Gemini ({used_model}) Multimodal Vision",
+                        "model_used": used_model,
                         "is_handwriting_optimized": True,
                         "page_count": 1,
                         "char_count": len(text)
                     }
             except Exception as e:
-                print(f"[DocumentParser] Gemini Vision call error: {e}. Falling back to CareBridge Handwriting Engine.")
+                gemini_error = str(e)
+                print(f"[DocumentParser] Gemini Vision call error: {e}. Trying local OCR engine if available.")
 
-        # 2. Local CareBridge Multimodal Handwriting Computer Vision Pipeline
+        # 2. Local CareBridge Multimodal Handwriting Computer Vision Pipeline (only when installed)
         try:
             raw_lines = HandwritingVisionEngine.extract_handwriting(file_bytes)
             if raw_lines:
@@ -429,6 +612,36 @@ class DocumentParser:
                 }
         except Exception as e:
             print(f"[DocumentParser] Handwriting CV extraction error: {e}")
+
+        if not key and HandwritingVisionEngine.get_ocr_engine() is None:
+            return {
+                "success": False,
+                "error_code": "OCR_ENGINE_UNAVAILABLE",
+                "error": (
+                    "Image OCR requires a Gemini Vision API key on this server. "
+                    "Add your Gemini API key below to scan photos in real time, upload a text-based PDF, "
+                    "or paste your prescription text in Manual Intake."
+                ),
+                "text": "",
+                "filename": filename,
+                "file_type": "IMAGE_NO_ENGINE",
+                "page_count": 0,
+                "char_count": 0
+            }
+
+        if gemini_error:
+            return {
+                "success": False,
+                "error": (
+                    "Unable to scan this image with the Vision API. "
+                    "Please verify your Gemini API key is valid and has quota available, then try again."
+                ),
+                "text": "",
+                "filename": filename,
+                "file_type": "IMAGE_API_ERROR",
+                "page_count": 0,
+                "char_count": 0
+            }
 
         return {
             "success": False,

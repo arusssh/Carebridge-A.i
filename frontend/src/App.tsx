@@ -103,7 +103,7 @@ export function App() {
   const handleTryLiveDemo = async (patientName?: string) => {
     const cleanName = ensureDemoSession(patientName || 'Arjun');
     const { file, dataUrl } = await createSampleClinicSlip(cleanName);
-    const res = generateResilientCarePlan(file, cleanName, 'gemini-3.5-flash-lite');
+    const res = generateResilientCarePlan(file, cleanName, 'gemini-2.5-flash');
     setCarePlan(res.care_plan);
     setSafetyAudit(res.safety_audit);
     setTimeline(res.timeline);
@@ -152,7 +152,7 @@ export function App() {
       setAdherence(response.adherence);
       setActiveTab('careplan');
     } catch (err: any) {
-      alert(`Ingestion error: ${err.message || 'Failed to process document'}`);
+      throw err;
     } finally {
       setIsLoading(false);
     }

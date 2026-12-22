@@ -107,6 +107,31 @@ function splitSectionLines(rawText: string, headerRegex: RegExp): string[] {
   return captured.filter(Boolean);
 }
 
+export function validateClinicalText(rawText: string): { isMedical: boolean; error: string } {
+  const clean = (rawText || '').trim();
+  if (clean.length < 12) {
+    return {
+      isMedical: false,
+      error: 'Invalid document: too little readable text was found. Please provide a valid medical prescription or discharge summary.'
+    };
+  }
+  const nonMedicalMatches = (clean.match(/\b(date\s*sheet|time\s*table|timetable|exam(?:ination)?|semester|subject\s*code|roll\s*(?:no|number)|admit\s*card|mark\s*sheet|syllabus|question\s*paper|invoice|gst|subtotal|resume|curriculum\s*vitae|boarding\s*pass|pnr)\b/gi) || []).length;
+  const strongMedicalMatches = (clean.match(/\b(rx|prescription|tab\.?|tablet|cap\.?|capsule|syrup|syp\.?|inj\.?|injection|inhaler|dosage|dose|diagnosis|discharge\s+(?:summary|medications?)|paracetamol|aspirin|amoxicillin|metformin|ibuprofen|insulin|blood\s+pressure|glucose|tds|tid|bid|bd|prn|sos)\b|\d+\s*(?:mg|mcg|mL|iu|puffs?)\b/gi) || []).length;
+  if (nonMedicalMatches >= 2 && strongMedicalMatches < 2) {
+    return {
+      isMedical: false,
+      error: 'Invalid document: this text appears to be a non-medical file (such as an exam schedule or receipt), not a medical prescription or discharge summary.'
+    };
+  }
+  if (strongMedicalMatches === 0) {
+    return {
+      isMedical: false,
+      error: 'Invalid document: no prescription, medication, or clinical instructions were found. Please provide a valid medical prescription or discharge summary.'
+    };
+  }
+  return { isMedical: true, error: '' };
+}
+
 export function parseClinicalTextFallback(
   rawText: string,
   patientName?: string,
@@ -114,6 +139,12 @@ export function parseClinicalTextFallback(
 ): IngestResponse & { parsed_metadata: any } {
   const preset = presetId ? FALLBACK_PRESETS.find(p => p.id === presetId) : undefined;
   const source = rawText?.trim() ? rawText : (preset?.raw_text || '');
+  if (!preset) {
+    const check = validateClinicalText(source);
+    if (!check.isMedical) {
+      throw new Error(check.error);
+    }
+  }
   const meta = extractPatientDemographics(source, patientName || preset?.patient_name);
   const now = new Date().toISOString();
   const planId = `plan-text-${Date.now()}`;
@@ -632,7 +663,7 @@ export function generateResilientCarePlan(
       filename: file.name,
       file_type: "RESILIENT_CLINICAL_OCR",
       engine: "CareBridge Clinical Vision & Pharmacopoeia Engine (Resilient Mode)",
-      model_used: model || "gemini-3.5-flash-lite",
+      model_used: model || "gemini-2.5-flash",
       is_handwriting_optimized: true,
       page_count: 1,
       char_count: 420

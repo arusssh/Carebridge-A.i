@@ -28,7 +28,7 @@ from .services.safety_auditor import SafetyAuditor
 from .services.timeline_service import TimelineService
 from .services.task_service import TaskService
 from .services.benchmark_runner import BenchmarkRunner
-from .services.document_parser import DocumentParser
+from .services.document_parser import DocumentParser, SUPPORTED_GEMINI_MODELS, validate_clinical_document
 from .services.caregiver_service import CaregiverService
 from .services.notification_service import NotificationService
 
@@ -116,6 +116,12 @@ def ingest_document(req: IngestDocumentRequest):
 
     if not raw_text or len(raw_text.strip()) < 10:
         raise HTTPException(status_code=400, detail="Document text is empty or too short.")
+
+    # Reject non-medical text unless a verified built-in clinical preset is selected
+    if not req.preset_id:
+        validation = validate_clinical_document(raw_text)
+        if not validation["is_medical"]:
+            raise HTTPException(status_code=422, detail=validation["error"])
 
     # 1. AI Extraction
     care_plan = AIExtractor.extract_care_plan(raw_text, patient_name=patient_name, preset_id=req.preset_id)
@@ -296,32 +302,55 @@ async def upload_document(
     Supports Gemini 3.5 Flash-Lite, Gemini 3.5 Flash, 2.5 Flash, and clinical heuristics.
     """
     effective_api_key = api_key or request.headers.get("x-gemini-api-key") or os.environ.get("GEMINI_API_KEY")
-    effective_model = model or request.headers.get("x-gemini-model") or "gemini-3.5-flash-lite"
+    effective_model = model or request.headers.get("x-gemini-model") or SUPPORTED_GEMINI_MODELS[0]
 
     file_bytes = await file.read()
     filename = file.filename or "uploaded_document"
-    content_type = file.content_type or ""
+    content_type = (file.content_type or "").lower()
 
     if filename.lower().endswith(".pdf") or "pdf" in content_type:
         parse_result = DocumentParser.parse_pdf(file_bytes, filename)
+    elif filename.lower().endswith(".txt") or content_type.startswith("text/"):
+        decoded_text = file_bytes.decode("utf-8", errors="ignore").strip()
+        parse_result = {
+            "success": bool(decoded_text),
+            "text": decoded_text,
+            "filename": filename,
+            "file_type": "TEXT",
+            "engine": "Plain Text Document Reader",
+            "page_count": 1,
+            "char_count": len(decoded_text),
+            "error": "The uploaded text file is empty." if not decoded_text else "",
+        }
     else:
         parse_result = DocumentParser.parse_image(
-            file_bytes, 
-            filename, 
-            content_type, 
+            file_bytes,
+            filename,
+            content_type,
             api_key=effective_api_key,
             preferred_model=effective_model
         )
+
+    if parse_result.get("invalid_document"):
+        raise HTTPException(status_code=422, detail=parse_result.get("error", "Invalid document: please upload a valid medical prescription."))
+
+    if parse_result.get("error_code") == "OCR_ENGINE_UNAVAILABLE":
+        raise HTTPException(status_code=503, detail=parse_result.get("error"))
 
     if not parse_result.get("success") or not parse_result.get("text"):
         raise HTTPException(status_code=400, detail=parse_result.get("error", "Unable to extract text from file."))
 
     raw_text = parse_result["text"]
 
+    # Defense-in-depth validation: reject non-medical documents (exam date sheets, receipts, resumes, etc.)
+    validation = validate_clinical_document(raw_text)
+    if not validation["is_medical"]:
+        raise HTTPException(status_code=422, detail=validation["error"])
+
     # Run AI Extraction & Safety Audit
     care_plan = AIExtractor.extract_care_plan(
-        raw_text, 
-        patient_name=patient_name, 
+        raw_text,
+        patient_name=patient_name,
         api_key=effective_api_key,
         preferred_model=effective_model
     )
@@ -345,7 +374,7 @@ async def upload_document(
             "filename": filename,
             "file_type": parse_result.get("file_type"),
             "engine": parse_result.get("engine", f"CareBridge AI ({effective_model})"),
-            "model_used": effective_model,
+            "model_used": parse_result.get("model_used", effective_model),
             "is_handwriting_optimized": parse_result.get("is_handwriting_optimized", True),
             "page_count": parse_result.get("page_count", 1),
             "char_count": parse_result.get("char_count", len(raw_text))
@@ -359,14 +388,8 @@ def get_gemini_config():
     return {
         "has_key": bool(api_key),
         "key_preview": f"{api_key[:6]}...{api_key[-4:]}" if len(api_key) > 10 else "",
-        "active_model": "Google Gemini 3.5 Flash-Lite (Vision & Handwriting Optimized)",
-        "supported_models": [
-            "gemini-3.5-flash-lite",
-            "gemini-3.5-flash",
-            "gemini-2.5-flash",
-            "gemini-1.5-flash",
-            "gemini-1.5-pro"
-        ]
+        "active_model": "Google Gemini 2.5 Flash (Vision & Handwriting)",
+        "supported_models": SUPPORTED_GEMINI_MODELS,
     }
 
 @app.post("/api/config/gemini-key")
@@ -389,7 +412,7 @@ def set_gemini_config(req: Dict[str, str]):
         return {
             "status": "success",
             "has_key": True,
-            "message": "Connected to Google Gemini 3.5 Flash-Lite Vision."
+            "message": "Connected to Google Gemini 2.5 Flash Vision."
         }
     else:
         os.environ.pop("GEMINI_API_KEY", None)

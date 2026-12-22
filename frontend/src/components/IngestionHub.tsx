@@ -55,7 +55,11 @@ export const IngestionHub: React.FC<IngestionHubProps> = ({ onIngest, isLoading,
       return;
     }
     setErrorMsg(null);
-    await onIngest(rawText, patientName, selectedPresetId || undefined);
+    try {
+      await onIngest(rawText, patientName, selectedPresetId || undefined);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Unable to process clinical text. Please check that it is a valid medical document.');
+    }
   };
 
   return (
