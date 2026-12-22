@@ -81,7 +81,7 @@ class AIExtractor:
         preferred_model: Optional[str] = None
     ) -> CarePlan:
         # Check if Google Gemini API key is available
-        key = api_key or os.environ.get("GEMINI_API_KEY")
+        key = (api_key or os.environ.get("GEMINI_API_KEY") or "").lstrip("\ufeff").strip()
         if key and not preset_id:
             try:
                 return cls._extract_with_gemini(raw_text, patient_name, key, preferred_model)

@@ -532,7 +532,7 @@ class DocumentParser:
             }
 
         # 1. Check for Google Gemini Vision API key
-        key = api_key or os.environ.get("GEMINI_API_KEY")
+        key = (api_key or os.environ.get("GEMINI_API_KEY") or "").lstrip("\ufeff").strip()
         gemini_error = None
         if key:
             try:
