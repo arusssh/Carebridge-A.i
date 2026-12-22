@@ -176,6 +176,32 @@ class SafetyAuditor:
                     source_snippet=med.source_snippet
                 ))
 
+        # Check for diagnosis vs medication illness mismatch
+        if med.diagnosis_mismatch_warning:
+            flags.append(AmbiguityFlag(
+                item_id=med.id,
+                item_type="medication",
+                field_name="name",
+                ambiguity_type=AmbiguityType.UNGROUNDED_CLAIM,
+                severity=SeverityLevel.HIGH,
+                description=med.diagnosis_mismatch_warning,
+                suggested_clarification_question=med.diagnosis_mismatch_warning,
+                source_snippet=med.source_snippet
+            ))
+
+        # Check for unverified or low-confidence drug identity
+        if med.needs_pharmacist_verification and not med.diagnosis_mismatch_warning:
+            flags.append(AmbiguityFlag(
+                item_id=med.id,
+                item_type="medication",
+                field_name="name",
+                ambiguity_type=AmbiguityType.UNGROUNDED_CLAIM,
+                severity=SeverityLevel.MEDIUM,
+                description=med.clarification_note or f"Confirm '{med.name}' against the original prescription or medicine strip.",
+                suggested_clarification_question=med.clarification_note or f"Please verify the exact medicine name and strength for '{med.name}' with your pharmacist.",
+                source_snippet=med.source_snippet
+            ))
+
         return flags
 
     @classmethod

@@ -21,6 +21,11 @@ export interface MedicationItem {
   frequency: string;
   route: string;
   purpose?: string;
+  treats_illness?: string;
+  drug_info_source?: string;
+  key_warning?: string;
+  diagnosis_mismatch_warning?: string;
+  needs_pharmacist_verification?: boolean;
   duration?: string;
   special_instructions?: string;
   is_prn: boolean;
@@ -87,6 +92,8 @@ export interface CarePlan {
   hospital_name?: string;
   primary_physician?: string;
   discharge_date?: string;
+  ocr_source?: string;
+  ocr_confidence?: number;
   medications: MedicationItem[];
   appointments: AppointmentItem[];
   tasks: CareTaskItem[];

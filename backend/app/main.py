@@ -29,6 +29,7 @@ from .services.timeline_service import TimelineService
 from .services.task_service import TaskService
 from .services.benchmark_runner import BenchmarkRunner
 from .services.document_parser import DocumentParser, SUPPORTED_GEMINI_MODELS, validate_clinical_document
+from .services.drug_info_service import enrich_care_plan_medications, lookup_drug_info
 from .services.caregiver_service import CaregiverService
 from .services.notification_service import NotificationService
 
@@ -125,6 +126,11 @@ def ingest_document(req: IngestDocumentRequest):
 
     # 1. AI Extraction
     care_plan = AIExtractor.extract_care_plan(raw_text, patient_name=patient_name, preset_id=req.preset_id)
+    care_plan.ocr_source = req.ocr_source or ("preset_case" if req.preset_id else "manual_text")
+    care_plan.ocr_confidence = req.ocr_confidence
+
+    # 1b. Grounded illness lookup (OpenFDA -> Reference) & diagnosis mismatch check
+    enrich_care_plan_medications(care_plan, ocr_source=care_plan.ocr_source, ocr_confidence=care_plan.ocr_confidence)
 
     # 2. Safety & Ambiguity Audit
     audit_result = SafetyAuditor.audit_care_plan(care_plan)
@@ -286,6 +292,15 @@ def run_benchmark():
     report = BenchmarkRunner.run_benchmark()
     return report
 
+@app.get("/api/drugs/lookup")
+def drug_lookup(name: str):
+    """Returns plain-language illness use, key warning, and source (OpenFDA or reference)."""
+    if not name or len(name.strip()) < 2:
+        raise HTTPException(status_code=400, detail="Provide a medication name to look up.")
+    info = lookup_drug_info(name.strip())
+    return {"name": name.strip(), **info}
+
+
 # --- OPTION 1: DOCUMENT UPLOAD & CAMERA SCANNING (OCR) ---
 @app.post("/api/upload-document")
 async def upload_document(
@@ -347,13 +362,21 @@ async def upload_document(
     if not validation["is_medical"]:
         raise HTTPException(status_code=422, detail=validation["error"])
 
-    # Run AI Extraction & Safety Audit
+    # Run AI Extraction, OpenFDA Illness Enrichment & Safety Audit
     care_plan = AIExtractor.extract_care_plan(
         raw_text,
         patient_name=patient_name,
         api_key=effective_api_key,
         preferred_model=effective_model
     )
+    file_type = parse_result.get("file_type") or ""
+    care_plan.ocr_source = (
+        "gemini_vision" if "GEMINI" in file_type
+        else "printed_pdf" if file_type == "PDF"
+        else "plain_text" if file_type == "TEXT"
+        else "browser_ocr_photo"
+    )
+    enrich_care_plan_medications(care_plan, ocr_source=care_plan.ocr_source)
     audit_result = SafetyAuditor.audit_care_plan(care_plan)
 
     CARE_PLANS[care_plan.id] = care_plan

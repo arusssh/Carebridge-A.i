@@ -73,6 +73,8 @@ export async function ingestDocument(data: {
   patient_name?: string;
   preset_id?: string;
   document_title?: string;
+  ocr_source?: string;
+  ocr_confidence?: number;
 }): Promise<IngestResponse> {
   let res: Response;
   try {

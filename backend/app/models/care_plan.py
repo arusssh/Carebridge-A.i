@@ -46,6 +46,11 @@ class MedicationItem(BaseModel):
     frequency: str
     route: str = "Oral"
     purpose: Optional[str] = None
+    treats_illness: Optional[str] = None
+    drug_info_source: Optional[str] = None
+    key_warning: Optional[str] = None
+    diagnosis_mismatch_warning: Optional[str] = None
+    needs_pharmacist_verification: bool = False
     duration: Optional[str] = None
     special_instructions: Optional[str] = None
     is_prn: bool = False
@@ -104,9 +109,11 @@ class CarePlan(BaseModel):
     patient_name: str = "Patient"
     patient_id: Optional[str] = None
     diagnosis_summary: str
-    hospital_name: Optional[str] = "Regional Medical Center"
+    hospital_name: Optional[str] = "Not specified"
     primary_physician: Optional[str] = None
     discharge_date: Optional[str] = None
+    ocr_source: Optional[str] = None
+    ocr_confidence: Optional[float] = None
     medications: List[MedicationItem] = []
     appointments: List[AppointmentItem] = []
     tasks: List[CareTaskItem] = []
@@ -121,6 +128,8 @@ class IngestDocumentRequest(BaseModel):
     raw_text: str
     patient_name: Optional[str] = "Patient"
     preset_id: Optional[str] = None
+    ocr_source: Optional[str] = None
+    ocr_confidence: Optional[float] = None
 
 class ValidateItemRequest(BaseModel):
     item_type: str  # "medication", "appointment", "task"

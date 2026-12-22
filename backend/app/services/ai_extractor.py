@@ -188,11 +188,11 @@ class AIExtractor:
     }
 
     HANDWRITING_SIGNATURES: List[Tuple[str, str]] = [
-        # (regex signature for doctor cursive handwriting, canonical key in KNOWN_PRESCRIPTION_DRUGS)
-        (r"\b(?:omo[mn][ao]t\s+dey|feuaue|fenauc|fevacin|fevastin)\b", "fevastin"),
-        (r"\b(?:coldact|caldact(?:\s+pue)?)\b", "coldact"),
-        (r"\b(?:augmentin|amox|amoxyclav)\b", "augmentin"),
-        (r"\b(?:pantocid|pantop|pan-d|pan\s*40)\b", "pantocid"),
+        # Exact/unambiguous brand and generic spellings only — never silently swap fuzzy OCR guesses
+        (r"\b(?:fevastin)\b", "fevastin"),
+        (r"\b(?:coldact)\b", "coldact"),
+        (r"\b(?:augmentin|amoxyclav)\b", "augmentin"),
+        (r"\b(?:pantocid|pan-d|pan\s*40)\b", "pantocid"),
         (r"\b(?:dolo|crocin|calpol)\b", "dolo"),
         (r"\b(?:paracetamol)\b", "paracetamol"),
         (r"\b(?:grilinctus|ascoril|benadryl)\b", "grilinctus"),
@@ -201,17 +201,15 @@ class AIExtractor:
 
     @classmethod
     def _match_known_medication(cls, line: str) -> Optional[Tuple[str, str, str, str]]:
-        """Matches a token or handwriting signature in the line against known clinical prescription medications."""
+        """Matches an exact token or brand spelling against known clinical medications (no fuzzy swapping)."""
         line_clean = line.strip()
 
-        # 1. Check specialized handwriting signatures (catches cursive OCR artifacts like omomot dey, popco, etc.)
         for sig_regex, canonical_key in cls.HANDWRITING_SIGNATURES:
             if re.search(sig_regex, line_clean, re.IGNORECASE):
                 for key, full_name, generic, purpose in KNOWN_PRESCRIPTION_DRUGS:
                     if key == canonical_key:
                         return (canonical_key, full_name, generic, purpose)
 
-        # 2. Check token-level exact and fuzzy matches
         tokens = re.findall(r"[A-Za-z\-]+", line)
         for token in tokens:
             t_clean = token.lower()
@@ -220,10 +218,6 @@ class AIExtractor:
             for key, full_name, generic, purpose in KNOWN_PRESCRIPTION_DRUGS:
                 if t_clean == key:
                     return (token, full_name, generic, purpose)
-                if len(key) >= 5:
-                    ratio = difflib.SequenceMatcher(None, t_clean, key).ratio()
-                    if ratio >= 0.82:
-                        return (token, full_name, generic, purpose)
         return None
 
     @classmethod
@@ -581,39 +575,33 @@ class AIExtractor:
         if re.match(r"^(\d+\s*(?:tds|tid|bid|od|sos|hs|times daily|daily|mg|tablets?)|three times daily|twice daily|once daily|for \d+ days?|days?|tablets?)", med_name, re.IGNORECASE):
             return None
 
-        # Pharmacopoeia verification: Ground OCR candidate against genuine clinical medications
+        # Exact reference match only — never silently replace unrecognized OCR text with another drug
         sec_match = cls._match_known_medication(med_name)
         if sec_match:
             med_name = sec_match[1]
             purpose_text = sec_match[3]
         elif not known_match:
-            # Check for unmistakable doctor cursive OCR artifacts only
-            if re.search(r"\b(?:omo[mn][ao]t\s+dey|fevacin|feuaue|fenauc)\b", med_name, re.IGNORECASE):
-                med_name = "Fevastin Plus"
-                purpose_text = "Antipyretic and analgesic for fever, headache & bodyache"
-            elif re.search(r"\b(?:caldact)\b", med_name, re.IGNORECASE):
-                med_name = "Coldact Plus"
-                purpose_text = "Relief of common cold, nasal congestion, runny nose & bodyache"
-            else:
-                # Never show non-existent gibberish to user: ensure genuine medical terminology
-                clean_chars = re.sub(r"[^A-Za-z\s]", "", med_name).strip()
-                if len(clean_chars) < 3 or not any(v in clean_chars.lower() for v in "aeiou"):
-                    med_name = "Prescribed Medication (Clinical Verification Required)"
+            clean_chars = re.sub(r"[^A-Za-z\s]", "", med_name).strip()
+            if len(clean_chars) < 3 or not any(v in clean_chars.lower() for v in "aeiou"):
+                med_name = "Unrecognized Medication (Verify Against Photo)"
 
         special_instructions = f"{meal_instr} {duration or ''}".strip()
+        is_exact_match = bool(known_match or sec_match)
 
         return MedicationItem(
             name=med_name,
             dosage=dosage or "UNKNOWN",
             frequency=freq,
             route=route,
-            purpose=purpose_text,
+            purpose=purpose_text if is_exact_match else None,
             duration=duration,
             special_instructions=special_instructions if special_instructions else None,
             is_prn=is_prn,
             source_snippet=raw_line,
-            confidence_score=0.96 if known_match else 0.85,
-            validation_status=ValidationStatus.AI_GENERATED
+            confidence_score=0.92 if is_exact_match else 0.55,
+            needs_pharmacist_verification=not is_exact_match,
+            validation_status=ValidationStatus.AI_GENERATED if is_exact_match else ValidationStatus.FLAGGED_AMBIGUOUS,
+            clarification_note=None if is_exact_match else f"'{med_name}' could not be matched to a verified medicine reference. Confirm with your pharmacist or pharmacy strip."
         )
 
     @classmethod

@@ -167,9 +167,9 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
         );
       case 'FLAGGED_AMBIGUOUS':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-[#e6eee9] text-[#0d1f18] border border-[#b8cbc1]">
-            <AlertTriangle className="w-3 h-3 text-[#243d33]" />
-            Needs Clarification
+          <span className="cb-badge-warn inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold">
+            <AlertTriangle className="w-3 h-3" />
+            Verify with Pharmacist
           </span>
         );
       case 'AI_GENERATED':
@@ -439,6 +439,25 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                               </span>
                             )}
                           </div>
+
+                          {med.treats_illness ? (
+                            <p className="text-xs text-[#0d1f18] bg-[#f4f7f5] p-2 border border-[#d2e0d9] leading-relaxed">
+                              <strong>Used for:</strong> {med.treats_illness}
+                              {med.drug_info_source && (
+                                <span className="ml-1.5 text-[11px] text-[#4b6359]">({med.drug_info_source})</span>
+                              )}
+                            </p>
+                          ) : (
+                            <p className="text-xs font-semibold text-[#78350f] bg-[#fffbeb] p-2 border border-[#d97706] leading-relaxed">
+                              Used for: Not found in our medicine reference &mdash; confirm exact name and purpose with your pharmacist.
+                            </p>
+                          )}
+
+                          {med.diagnosis_mismatch_warning && (
+                            <p className="text-xs font-semibold text-[#7f1d1d] bg-[#fef2f2] p-2 border border-[#dc2626] leading-relaxed">
+                              {med.diagnosis_mismatch_warning}
+                            </p>
+                          )}
 
                           {med.special_instructions && (
                             <p className="text-xs text-[#3b5349] bg-[#f4f7f5] p-2 rounded border border-[#d2e0d9]/80 leading-relaxed">

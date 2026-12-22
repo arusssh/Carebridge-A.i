@@ -199,6 +199,11 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
   }, [carePlan.medications]);
 
   const isVerifiedClean = safetyAudit.ambiguities_count === 0;
+  const allMedsHumanValidated =
+    carePlan.medications.length > 0 &&
+    carePlan.medications.every(m => m.validation_status === 'HUMAN_VALIDATED');
+  const isPhotoDraft = carePlan.ocr_source === 'browser_ocr_photo';
+  const hasMismatch = carePlan.medications.some(m => Boolean(m.diagnosis_mismatch_warning));
 
   return (
     <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6">
@@ -226,10 +231,16 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-bold ${
-                    isVerifiedClean ? 'cb-badge-ok' : 'cb-badge-warn'
+                    allMedsHumanValidated && isVerifiedClean ? 'cb-badge-ok' : 'cb-badge-warn'
                   }`}
                 >
-                  {isVerifiedClean ? '100% Grounded Plan' : `${safetyAudit.ambiguities_count} Flag(s) Need Review`}
+                  {hasMismatch
+                    ? 'Possible Medicine Mismatch — Check Below'
+                    : safetyAudit.ambiguities_count > 0
+                      ? `${safetyAudit.ambiguities_count} Item(s) Need Pharmacist Check`
+                      : allMedsHumanValidated
+                        ? 'Confirmed Against Source'
+                        : 'Draft — Cross-Check Before Use'}
                 </span>
                 <span className="text-xs font-medium tabular-nums" style={{ color: 'var(--cb-muted)' }}>
                   {userMrn ? `MRN: ${userMrn}` : `Plan ID: ${carePlan.id ? carePlan.id.slice(0, 10).toUpperCase() : 'CB-PLAN'}`}
@@ -299,6 +310,26 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Honest Photo OCR Draft Warning */}
+        {isPhotoDraft && (
+          <div
+            role="status"
+            className="p-3.5 flex items-start gap-2.5 text-xs"
+            style={{ backgroundColor: '#fffbeb', border: '1px solid #d97706', color: '#78350f' }}
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: '#b45309' }} />
+            <p className="leading-relaxed">
+              <strong>
+                Draft reading from photo
+                {typeof carePlan.ocr_confidence === 'number' && carePlan.ocr_confidence > 0
+                  ? ` (${carePlan.ocr_confidence}% OCR confidence)`
+                  : ''}.
+              </strong>{' '}
+              Handwritten prescriptions can be misread. Cross-check what each medicine treats below against your original photo and medicine strip before taking anything.
+            </p>
+          </div>
+        )}
 
         {/* Dynamic Today's Recovery Pulse Bar */}
         <div className="cb-panel-muted p-4 sm:p-5">
@@ -444,8 +475,8 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
                           </p>
                         </div>
                         <div className="text-right shrink-0">
-                          <span className="cb-badge-ok inline-block px-2 py-0.5 text-[11px] font-bold">
-                            Verified Record
+                          <span className={`${allMedsHumanValidated ? 'cb-badge-ok' : 'cb-badge-warn'} inline-block px-2 py-0.5 text-[11px] font-bold`}>
+                            {allMedsHumanValidated ? 'Confirmed' : 'Draft Reading'}
                           </span>
                           {carePlan.discharge_date && (
                             <span className="block text-[11px] mt-1 tabular-nums" style={{ color: 'var(--cb-muted)' }}>
@@ -601,7 +632,7 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
                   Prescribed Medications ({carePlan.medications.length})
                 </h2>
               </div>
-              <span className="text-xs" style={{ color: 'var(--cb-muted)' }}>Verified schedule &amp; dosage</span>
+              <span className="text-xs" style={{ color: 'var(--cb-muted)' }}>Cross-check each medicine&rsquo;s illness use</span>
             </div>
 
             <div className="space-y-3">
@@ -624,19 +655,74 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
                           )}
                           <span
                             className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold ${
-                              med.validation_status === 'FLAGGED_AMBIGUOUS' ? 'cb-badge-warn' : 'cb-badge-ok'
+                              med.diagnosis_mismatch_warning
+                                ? 'bg-[#fef2f2] text-[#7f1d1d] border border-[#dc2626]'
+                                : med.validation_status === 'FLAGGED_AMBIGUOUS' || med.needs_pharmacist_verification
+                                  ? 'cb-badge-warn'
+                                  : med.validation_status === 'HUMAN_VALIDATED'
+                                    ? 'cb-badge-ok'
+                                    : 'cb-badge-neutral'
                             }`}
                           >
-                            <CheckCircle2 className="w-3 h-3" />
-                            {med.validation_status === 'HUMAN_VALIDATED' ? 'Validated' : med.validation_status === 'FLAGGED_AMBIGUOUS' ? 'Needs Review' : 'Extracted'}
+                            {med.diagnosis_mismatch_warning ? (
+                              <AlertTriangle className="w-3 h-3" style={{ color: '#b91c1c' }} />
+                            ) : med.validation_status === 'FLAGGED_AMBIGUOUS' || med.needs_pharmacist_verification ? (
+                              <AlertTriangle className="w-3 h-3" />
+                            ) : (
+                              <CheckCircle2 className="w-3 h-3" />
+                            )}
+                            {med.diagnosis_mismatch_warning
+                              ? 'Possible Mismatch'
+                              : med.needs_pharmacist_verification || med.validation_status === 'FLAGGED_AMBIGUOUS'
+                                ? 'Verify with Pharmacist'
+                                : med.validation_status === 'HUMAN_VALIDATED'
+                                  ? 'Confirmed'
+                                  : 'Draft'}
                           </span>
                         </div>
-                        {med.purpose && <p className="text-xs" style={{ color: 'var(--cb-muted)' }}>{med.purpose}</p>}
+                        {/* Grounded Illness Cross-Check Line */}
+                        {med.treats_illness ? (
+                          <div className="pt-1 text-xs leading-relaxed" style={{ color: 'var(--cb-ink)' }}>
+                            <span className="font-bold" style={{ color: 'var(--cb-forest)' }}>Used for: </span>
+                            <span>{med.treats_illness}</span>
+                            {med.drug_info_source && (
+                              <span className="ml-2 text-[11px] font-semibold" style={{ color: 'var(--cb-muted)' }}>
+                                ({med.drug_info_source})
+                              </span>
+                            )}
+                          </div>
+                        ) : med.purpose && med.purpose !== 'Therapeutic prescription' ? (
+                          <p className="text-xs" style={{ color: 'var(--cb-muted)' }}>{med.purpose}</p>
+                        ) : (
+                          <p className="text-xs font-semibold pt-1" style={{ color: '#78350f' }}>
+                            Used for: Not found in our medicine reference &mdash; ask your pharmacist to confirm this medicine.
+                          </p>
+                        )}
                       </div>
                       <span className="cb-badge-neutral inline-block px-2.5 py-1 text-xs font-bold tabular-nums self-start sm:shrink-0" style={{ color: 'var(--cb-ink)' }}>
                         {med.dosage}
                       </span>
                     </div>
+
+                    {/* Diagnosis vs Medicine Illness Mismatch Warning */}
+                    {med.diagnosis_mismatch_warning && (
+                      <div
+                        role="alert"
+                        className="p-3 text-xs flex items-start gap-2 leading-relaxed"
+                        style={{ backgroundColor: '#fef2f2', border: '1px solid #dc2626', color: '#7f1d1d' }}
+                      >
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: '#b91c1c' }} />
+                        <span>{med.diagnosis_mismatch_warning}</span>
+                      </div>
+                    )}
+
+                    {/* Safety / Key Warning from FDA Label or Reference */}
+                    {med.key_warning && !med.diagnosis_mismatch_warning && (
+                      <div className="p-2.5 text-xs flex items-start gap-2 leading-relaxed" style={{ backgroundColor: '#fffbeb', border: '1px solid #d97706', color: '#78350f' }}>
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: '#b45309' }} />
+                        <span><strong>Key warning:</strong> {med.key_warning}</span>
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap items-center gap-2 pt-2 border-t text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
                       <span className="font-bold" style={{ color: 'var(--cb-ink)' }}>Schedule:</span>

@@ -79,7 +79,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
     }
   };
 
-  const runBrowserOcr = async (file: File): Promise<string> => {
+  const runBrowserOcr = async (file: File): Promise<{ text: string; confidence: number }> => {
     setProcessingStep('Loading image text reader...');
     setOcrProgress(10);
 
@@ -96,7 +96,10 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
 
     try {
       const result = await worker.recognize(file);
-      return (result?.data?.text || '').trim();
+      return {
+        text: (result?.data?.text || '').trim(),
+        confidence: typeof result?.data?.confidence === 'number' ? Math.round(result.data.confidence) : 0
+      };
     } finally {
       await worker.terminate();
     }
@@ -126,7 +129,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
 
       // Images without server-side Vision run real-time browser OCR (no API key required)
       if (isImage && !serverHasVision) {
-        const extractedText = await runBrowserOcr(selectedFile);
+        const { text: extractedText, confidence } = await runBrowserOcr(selectedFile);
         if (extractedText.length < 12) {
           throw new ApiError(
             'Invalid document: no readable medical text was found in this image. Please upload a clear, well-lit photo of a prescription or discharge summary.',
@@ -135,10 +138,12 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
         }
 
         setOcrProgress(96);
-        setProcessingStep('Validating document & extracting care plan...');
+        setProcessingStep('Validating document & looking up medicine details...');
         const res = await ingestDocument({
           raw_text: extractedText,
-          patient_name: patientName
+          patient_name: patientName,
+          ocr_source: 'browser_ocr_photo',
+          ocr_confidence: confidence
         });
         setOcrProgress(100);
         onScanComplete(res, previewUrl || undefined);
@@ -201,7 +206,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
             Document &amp; Prescription Scanner
           </h1>
           <p className="text-sm leading-relaxed max-w-2xl" style={{ color: 'var(--cb-muted)' }}>
-            Upload hospital discharge summaries, clinical PDFs, or prescription photos. Every file is verified before extracting medications and care tasks.
+            Best accuracy on typed discharge PDFs and digital prescriptions. Handwritten photos produce a draft reading — verify each medicine&rsquo;s illness use against your original slip and pharmacy strip.
           </p>
         </div>
 
