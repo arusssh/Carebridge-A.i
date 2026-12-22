@@ -410,45 +410,16 @@ def get_gemini_config():
     api_key = os.environ.get("GEMINI_API_KEY", "")
     return {
         "has_key": bool(api_key),
-        "key_preview": f"{api_key[:6]}...{api_key[-4:]}" if len(api_key) > 10 else "",
-        "active_model": "Google Gemini 2.5 Flash (Vision & Handwriting)",
+        "active_model": "Google Gemini 3.5 Flash-Lite (Vision & Handwriting)",
         "supported_models": SUPPORTED_GEMINI_MODELS,
     }
 
 @app.post("/api/config/gemini-key")
 def set_gemini_config(req: Dict[str, str]):
-    key = req.get("api_key", "").strip()
-    env_path = Path(__file__).resolve().parent.parent.parent / ".env"
-    lines = []
-    if env_path.exists():
-        with open(env_path, "r") as f:
-            lines = [l for l in f if not l.startswith("GEMINI_API_KEY=")]
-
-    if key:
-        os.environ["GEMINI_API_KEY"] = key
-        lines.append(f"GEMINI_API_KEY={key}\n")
-        try:
-            with open(env_path, "w") as f:
-                f.writelines(lines)
-        except OSError:
-            pass
-        return {
-            "status": "success",
-            "has_key": True,
-            "message": "Connected to Google Gemini 2.5 Flash Vision."
-        }
-    else:
-        os.environ.pop("GEMINI_API_KEY", None)
-        try:
-            with open(env_path, "w") as f:
-                f.writelines(lines)
-        except OSError:
-            pass
-        return {
-            "status": "success",
-            "has_key": False,
-            "message": "Gemini API key disconnected. System reverted to local computer vision handwriting engine."
-        }
+    raise HTTPException(
+        status_code=403,
+        detail="Server Vision credentials are managed privately via environment variables.",
+    )
 
 # --- OPTION 4: CAREGIVER MULTI-USER SYNC & CARE CIRCLE ---
 @app.get("/api/careplan/{plan_id}/circle")

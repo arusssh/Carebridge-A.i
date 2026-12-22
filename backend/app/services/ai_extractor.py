@@ -146,10 +146,10 @@ class AIExtractor:
         """
 
         candidate_models = [
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite",
-            "gemini-2.0-flash",
-            "gemini-1.5-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-3.8-flash",
+            "gemini-flash-lite-latest",
+            "gemini-flash-latest",
         ]
         if preferred_model and preferred_model.strip().lower() in candidate_models:
             p_model = preferred_model.strip().lower()
