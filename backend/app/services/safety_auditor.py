@@ -120,7 +120,7 @@ class SafetyAuditor:
         dosage_lower = (med.dosage or "").strip().lower()
         freq_lower = (med.frequency or "").strip().lower()
 
-        # Check for missing or unknown dosage
+        # Check for missing, unknown, or unitless suspicious dosage (e.g. cursive '81' with no mg/ml)
         if not med.dosage or dosage_lower in ["unknown", "n/a", "none", "", "unspecified", "tbd"]:
             flags.append(AmbiguityFlag(
                 item_id=med.id,
@@ -130,6 +130,17 @@ class SafetyAuditor:
                 severity=SeverityLevel.HIGH,
                 description=f"Medication '{med.name}' is missing an explicit milligram or unit dosage.",
                 suggested_clarification_question=f"What is the exact strength/dosage for {med.name} (e.g. 5 mg, 500 mg)?",
+                source_snippet=med.source_snippet
+            ))
+        elif re.match(r"^\d+(?:\.\d+)?$", dosage_lower):
+            flags.append(AmbiguityFlag(
+                item_id=med.id,
+                item_type="medication",
+                field_name="dosage",
+                ambiguity_type=AmbiguityType.MISSING_DOSAGE,
+                severity=SeverityLevel.MEDIUM,
+                description=f"Strength '{med.dosage}' for '{med.name}' is missing a unit (mg/ml/mcg) or may be misread handwriting.",
+                suggested_clarification_question=f"Confirm the exact strength and unit for {med.name} (read as '{med.dosage}' on the slip).",
                 source_snippet=med.source_snippet
             ))
 

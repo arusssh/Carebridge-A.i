@@ -645,7 +645,7 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
                     style={{ backgroundColor: '#ffffff', border: '1px solid var(--border-subtle)' }}
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="space-y-0.5">
+                      <div className="space-y-0.5 min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <h4 className="text-base font-bold tracking-tight" style={{ color: 'var(--cb-ink)' }}>{med.name}</h4>
                           {med.is_prn && (

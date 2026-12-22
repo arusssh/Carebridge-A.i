@@ -541,19 +541,25 @@ class DocumentParser:
 
                 client = genai.Client(api_key=key)
                 prompt = (
-                    "You are a strict clinical document classifier and medical transcription assistant.\n\n"
+                    "You are a strict clinical document classifier and Indian/international medical prescription transcriber.\n\n"
                     "STEP 1 — VALIDATE THE DOCUMENT FIRST:\n"
                     "Determine whether this image is genuinely a medical document such as a doctor's prescription, "
                     "clinic OPD slip, hospital discharge summary, medication order, or clinical lab report.\n"
                     "If the image is NOT a medical document (for example: an exam date sheet, class timetable, "
-                    "invoice, receipt, resume, ID card, screenshot, textbook page, meme, selfie, blank page, or "
-                    "unrelated photo), respond ONLY with this exact JSON and nothing else:\n"
+                    "invoice, receipt, resume, ID card, screenshot, textbook page, handwritten code/notes, meme, "
+                    "selfie, blank page, or unrelated photo), respond ONLY with this exact JSON and nothing else:\n"
                     '{"is_medical_document": false, "detected_type": "<short description of what it actually is>", '
                     '"reason": "<one clear sentence explaining why it is not a medical document>"}\n\n'
                     "STEP 2 — EXTRACT ONLY IF IT IS A GENUINE MEDICAL DOCUMENT:\n"
-                    "Transcribe ONLY what is genuinely written on this document. NEVER invent, guess, or substitute "
-                    "patient names, doctor names, medications, dosages, diagnoses, or advice that are not visible.\n"
-                    "Do NOT include blank pre-printed checklist items unless checked or written on.\n"
+                    "This may be an Indian hospital/clinic handwritten prescription (English or Hindi header).\n"
+                    "- IGNORE pre-printed hospital sidebar ads, facility lists (e.g. Hindi 'सुविधाएं', '24 X 7 SERVICE', "
+                    "list of surgeries/conditions printed on the letterhead margin), and blank checkboxes.\n"
+                    "- Read the handwritten clinical area carefully: patient name, age/sex, date, doctor name, "
+                    "diagnosis/lab markers (e.g. HLA B27+, Ankylosing Spondylitis), specialist referral notes, and Rx lines.\n"
+                    "- In Indian shorthand: T./Tab = Tablet, C./Cap = Capsule, Syp = Syrup, Inj = Injection, "
+                    "OD = once daily, BD = twice daily, TDS = three times daily, HS = bedtime, morn = morning.\n"
+                    "- Transcribe ONLY what is genuinely written. NEVER invent medicines or doses. If a cursive word or "
+                    "strength is genuinely unclear, keep the closest literal letters and add '[unclear]' beside it rather than guessing a random number.\n"
                     "Format clearly with clinical sections where present: PATIENT NAME, DIAGNOSIS, ATTENDING PHYSICIAN, "
                     "DISCHARGE MEDICATIONS, DAILY CARE TASKS, and FOLLOW-UP SCHEDULE."
                 )

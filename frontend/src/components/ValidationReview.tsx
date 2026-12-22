@@ -86,7 +86,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
       editingItemId,
       'HUMAN_VALIDATED',
       editForm,
-      editForm.clarification_note
+      itemType === 'medication' ? undefined : editForm.clarification_note
     );
     showToast(`Updated and validated ${editForm.name || editForm.title || 'item'}.`);
     setEditingItemId(null);
@@ -411,7 +411,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                        <div className="space-y-1.5 flex-1">
+                        <div className="space-y-1.5 flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="text-sm font-bold text-[#0d1f18]">{med.name}</h3>
                             <span className="px-2 py-0.5 rounded font-mono text-[11px] font-semibold bg-[#e6eee9] text-[#0d1f18] border border-[#d2e0d9] tabular-nums">
@@ -441,21 +441,33 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                           </div>
 
                           {med.treats_illness ? (
-                            <p className="text-xs text-[#0d1f18] bg-[#f4f7f5] p-2 border border-[#d2e0d9] leading-relaxed">
+                            <p
+                              className={`text-xs p-2 border leading-relaxed break-words ${
+                                med.drug_info_source?.includes('AI-Assisted')
+                                  ? 'text-[#78350f] bg-[#fffbeb] border-[#d97706]'
+                                  : 'text-[#0d1f18] bg-[#f4f7f5] border-[#d2e0d9]'
+                              }`}
+                            >
                               <strong>Used for:</strong> {med.treats_illness}
                               {med.drug_info_source && (
-                                <span className="ml-1.5 text-[11px] text-[#4b6359]">({med.drug_info_source})</span>
+                                <span className="ml-1.5 text-[11px] opacity-80">({med.drug_info_source})</span>
                               )}
                             </p>
                           ) : (
-                            <p className="text-xs font-semibold text-[#78350f] bg-[#fffbeb] p-2 border border-[#d97706] leading-relaxed">
-                              Used for: Not found in our medicine reference &mdash; confirm exact name and purpose with your pharmacist.
+                            <p className="text-xs font-semibold text-[#78350f] bg-[#fffbeb] p-2 border border-[#d97706] leading-relaxed break-words">
+                              Unclear handwriting or unlisted brand &mdash; click Edit to enter the exact name from your medicine strip, or ask your pharmacist.
                             </p>
                           )}
 
                           {med.diagnosis_mismatch_warning && (
-                            <p className="text-xs font-semibold text-[#7f1d1d] bg-[#fef2f2] p-2 border border-[#dc2626] leading-relaxed">
+                            <p className="text-xs font-semibold text-[#7f1d1d] bg-[#fef2f2] p-2 border border-[#dc2626] leading-relaxed break-words">
                               {med.diagnosis_mismatch_warning}
+                            </p>
+                          )}
+
+                          {med.key_warning && !med.diagnosis_mismatch_warning && (
+                            <p className="text-xs text-[#3b5349] bg-[#f4f7f5] p-2 border border-[#d2e0d9] leading-relaxed break-words">
+                              <strong>Key warning:</strong> {med.key_warning}
                             </p>
                           )}
 
@@ -514,16 +526,20 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                         </div>
                       </div>
 
-                      {/* Flag Warning Card */}
-                      {isFlagged && med.clarification_note && (
-                        <div className="mt-3 p-3 bg-[#e6eee9] border border-[#b8cbc1] rounded text-xs space-y-1">
-                          <div className="font-bold text-[#0d1f18] flex items-center gap-1.5">
-                            <AlertTriangle className="w-3.5 h-3.5 text-[#0d1f18]" />
-                            <span>Clinical Verification Notice:</span>
+                      {/* Flag Warning Card — skip duplicating text already shown in the Used for / mismatch boxes */}
+                      {isFlagged &&
+                        med.clarification_note &&
+                        med.clarification_note !== med.diagnosis_mismatch_warning &&
+                        !med.clarification_note.toLowerCase().includes('not found in our medicine reference') &&
+                        !med.clarification_note.toLowerCase().includes('could not be matched confidently') && (
+                          <div className="mt-3 p-3 bg-[#e6eee9] border border-[#b8cbc1] text-xs space-y-1 break-words">
+                            <div className="font-bold text-[#0d1f18] flex items-center gap-1.5">
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#0d1f18]" />
+                              <span>Clinical Verification Notice</span>
+                            </div>
+                            <p className="text-[#243d33] leading-relaxed break-words">{med.clarification_note}</p>
                           </div>
-                          <p className="text-[#243d33]">{med.clarification_note}</p>
-                        </div>
-                      )}
+                        )}
 
                       {/* Inline Edit Form */}
                       {isEditing && (
@@ -617,7 +633,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                        <div className="space-y-1.5 flex-1">
+                        <div className="space-y-1.5 flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="text-sm font-bold text-[#0d1f18]">{apt.provider_name}</h3>
                             {apt.specialty && (
@@ -696,7 +712,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                        <div className="space-y-1.5 flex-1">
+                        <div className="space-y-1.5 flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="text-sm font-bold text-[#0d1f18]">{task.title}</h3>
                             <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-[#e6eee9] text-[#243d33] border border-[#d2e0d9]">

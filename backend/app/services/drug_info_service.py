@@ -10,11 +10,14 @@ from ..models.care_plan import CarePlan, MedicationItem, ValidationStatus
 # In-memory cache so repeated lookups for the same drug stay instant
 _OPENFDA_CACHE: Dict[str, Dict[str, Optional[str]]] = {}
 
-# Verified plain-language illness map (used ONLY as an honest offline/fallback reference
-# when OpenFDA does not return a label, e.g. Indian brand names like Coldact/Fevastin).
+# Verified plain-language illness map covering both Indian outpatient/specialty brands
+# and international generic names (used cleanly before OpenFDA to avoid combo-label jargon).
 _REFERENCE_DRUG_INFO: Dict[str, Tuple[str, Optional[str]]] = {
+    # Fever, cold, pain & inflammation
     "coldact": ("Common cold, nasal congestion, sneezing, runny nose, and mild bodyache", "May cause drowsiness; avoid duplicate paracetamol medicines."),
     "fevastin": ("Fever, headache, cold symptoms, and bodyache", "Do not exceed recommended daily paracetamol limit (4,000 mg/day for adults)."),
+    "sinarest": ("Common cold, nasal blockage, headache, and fever", "May cause drowsiness; avoid other paracetamol/cold combinations."),
+    "wikoryl": ("Common cold, sneezing, nasal congestion, and fever", "May cause drowsiness; check total daily paracetamol intake."),
     "paracetamol": ("Fever reduction and mild-to-moderate pain (headache, bodyache)", "Overdose can cause severe liver damage; check total daily paracetamol from all medicines."),
     "acetaminophen": ("Fever reduction and mild-to-moderate pain relief", "Overdose can cause severe liver damage; do not exceed 3,000–4,000 mg/24 hours unless directed."),
     "dolo": ("Fever and mild-to-moderate pain (paracetamol)", "Avoid combining with other paracetamol-containing cold or pain medicines."),
@@ -22,37 +25,152 @@ _REFERENCE_DRUG_INFO: Dict[str, Tuple[str, Optional[str]]] = {
     "calpol": ("Fever and pain relief (paracetamol)", "Check strength carefully before dosing, especially for children."),
     "ibuprofen": ("Pain, inflammation, swelling, and fever", "Take with food; avoid if history of stomach ulcers, kidney disease, or blood thinners."),
     "combiflam": ("Fever, dental/body pain, and inflammation (ibuprofen + paracetamol)", "Take after food; avoid combining with other NSAIDs or paracetamol."),
+    "meftal": ("Spasmodic abdominal pain, menstrual cramps, or fever (mefenamic acid)", "Take after food; avoid prolonged use without medical advice."),
+    "diclofenac": ("Joint/muscle pain, swelling, and acute inflammation", "Take after food; caution in stomach ulcers, kidney, or heart disease."),
+    "voveran": ("Joint/muscle pain, swelling, and inflammation (diclofenac)", "Take after food; avoid long-term self-medication."),
+    "dynapar": ("Pain and inflammation (diclofenac)", "Take after food; caution with kidney or ulcer history."),
+    "aceclofenac": ("Joint pain, arthritis, spine pain, and inflammation", "Take after food; caution in stomach or kidney conditions."),
+    "zerodol": ("Joint, spine, and muscle pain/inflammation (aceclofenac)", "Take after food; avoid combining with other NSAID painkillers."),
+    "hifenac": ("Joint, back, and muscle pain/inflammation (aceclofenac)", "Take after food; caution in stomach/kidney history."),
+    "etoricoxib": ("Arthritis, ankylosing spondylitis, spine/joint pain, and swelling", "Take as directed; caution in high blood pressure, heart, or kidney conditions."),
+    "nucoxia": ("Arthritis, ankylosing spondylitis, and joint pain (etoricoxib)", "Monitor blood pressure; avoid combining with other NSAIDs."),
+    "etoshine": ("Joint pain, ankylosing spondylitis, and inflammation (etoricoxib)", "Caution in heart, blood pressure, or kidney disease."),
+    "etoxib": ("Joint/spine pain and ankylosing spondylitis (etoricoxib)", "Take lowest effective dose; monitor blood pressure."),
+    "naproxen": ("Arthritis, ankylosing spondylitis, joint pain, and inflammation", "Take with food or milk to protect the stomach."),
+    "naprosyn": ("Joint pain, arthritis, and spine inflammation (naproxen)", "Take with food; avoid combining with other NSAIDs."),
+    "celecoxib": ("Joint pain, arthritis, and post-surgical inflammation", "Take with food; increases stomach/heart/kidney risk in some patients."),
+    "tramadol": ("Moderate-to-severe pain", "Causes drowsiness/dizziness; avoid alcohol or driving."),
+    "ultracet": ("Moderate-to-severe pain (tramadol + paracetamol)", "Avoid extra paracetamol and alcohol; may cause drowsiness."),
+    "oxycodone": ("Severe acute or post-surgical pain", "Causes drowsiness and slows breathing; do not drive or combine with alcohol."),
+    "thiocolchicoside": ("Muscle spasm and back/neck stiffness", "May cause drowsiness; typically prescribed for short courses."),
+    "myoril": ("Muscle spasm and back/neck stiffness (thiocolchicoside)", "May cause drowsiness; follow prescribed duration."),
+    "baclofen": ("Muscle stiffness and spasms (neurological or spine conditions)", "Do not stop abruptly without consulting your doctor."),
+    "tolperisone": ("Painful muscle spasms and stiffness", "Take after meals as advised."),
+
+    # Rheumatology, autoimmune, steroids & nerve pain (spine / spondylitis / neuro)
+    "prednisone": ("Inflammatory, autoimmune, severe allergy, or joint/spine flares (corticosteroid)", "Take with food; do NOT stop abruptly after multi-day use without doctor guidance."),
+    "prednisolone": ("Inflammation, autoimmune/spine flares, severe asthma, or allergy (corticosteroid)", "Take with food; do not stop abruptly after prolonged courses."),
+    "wysolone": ("Inflammation, autoimmune flares, or severe allergy (prednisolone)", "Take with food in the morning if advised; taper only under doctor supervision."),
+    "omnacortil": ("Inflammation, allergy, or autoimmune flare (prednisolone)", "Take with food; do not stop suddenly after extended use."),
+    "methylprednisolone": ("Acute inflammatory or autoimmune flare (corticosteroid)", "Take with food; follow exact tapering schedule."),
+    "medrol": ("Inflammatory or autoimmune flares (methylprednisolone)", "Take with food; do not stop abruptly."),
+    "predmet": ("Inflammatory or autoimmune flares (methylprednisolone)", "Take with food; follow exact prescribed course."),
+    "sulfasalazine": ("Ankylosing spondylitis, rheumatoid arthritis, or ulcerative colitis", "Drink plenty of fluids; regular blood tests are often advised."),
+    "saaz": ("Ankylosing spondylitis, rheumatoid arthritis, or colitis (sulfasalazine)", "Check for sulfa allergy; report rash, fever, or sore throat."),
+    "methotrexate": ("Autoimmune arthritis, ankylosing spondylitis, or psoriasis (DMARD)", "IMPORTANT: Usually taken ONCE WEEKLY, never daily — verify exact schedule with your doctor/pharmacist!"),
+    "folitrax": ("Autoimmune arthritis or psoriasis (methotrexate)", "IMPORTANT: Typically ONCE WEEKLY only — confirm exact day of week and folic acid pairing."),
+    "pregabalin": ("Nerve pain, spine-related shooting pain, or fibromyalgia", "Causes drowsiness or dizziness; do not stop suddenly."),
+    "pregabid": ("Nerve pain and spine-related tingling/pain (pregabalin)", "May cause drowsiness; avoid driving until you know how it affects you."),
+    "maxgalin": ("Nerve pain and neuropathic discomfort (pregabalin)", "May cause dizziness/drowsiness; avoid alcohol."),
+    "pregeb": ("Nerve pain and spinal nerve irritation (pregabalin)", "May cause drowsiness; do not stop suddenly."),
+    "lyrica": ("Nerve pain, fibromyalgia, or seizures (pregabalin)", "May cause drowsiness or dizziness; do not stop abruptly."),
+    "gabapentin": ("Nerve pain and spinal/neuropathic pain", "Causes drowsiness/dizziness; taper off only with doctor guidance."),
+    "gabantin": ("Nerve pain and neuropathic symptoms (gabapentin)", "May cause drowsiness or mild swelling."),
+    "amitriptyline": ("Nerve pain, migraine prevention, or depression (often low-dose at night)", "Causes drowsiness; usually taken at bedtime."),
+    "nortriptyline": ("Nerve pain or mood conditions", "May cause drowsiness or dry mouth."),
+
+    # Supplements & bone health (common in Indian neuro/ortho prescriptions)
+    "shelcal": ("Calcium and vitamin D3 supplement for bone and joint strength", "Space at least 2 hours apart from certain antibiotics or thyroid medicines."),
+    "calcium": ("Calcium supplement for bone strength and deficiency", "Best absorbed with food; space apart from iron or thyroid tablets."),
+    "cholecalciferol": ("Vitamin D3 supplement for bone, muscle, and immune health", "Follow exact weekly/daily strength prescribed."),
+    "d-rise": ("Vitamin D3 supplement (cholecalciferol)", "Confirm whether weekly or daily dosing was prescribed."),
+    "uprise": ("Vitamin D3 supplement (cholecalciferol)", "Confirm weekly vs daily dose to avoid vitamin D excess."),
+    "calcirol": ("Vitamin D3 supplement (cholecalciferol)", "Usually taken as a weekly sachet/capsule when correcting deficiency."),
+    "mecobalamin": ("Vitamin B12 supplement for nerve health and tingling/numbness", "Generally well tolerated; follow prescribed duration."),
+    "methycobal": ("Vitamin B12 (mecobalamin) for nerve health", "Generally well tolerated."),
+    "neurobion": ("Vitamin B-complex supplement for nerve and nutritional support", "Generally taken once daily after food."),
+    "becosules": ("Vitamin B-complex and C supplementation (nutritional support)", "Generally taken once daily after a meal."),
+    "folic acid": ("Folate supplement (often paired with methotrexate or anemia care)", "Confirm exact days per week if paired with methotrexate."),
+
+    # Antibiotics
     "augmentin": ("Bacterial infections (respiratory, sinus, ear, skin, or urinary tract)", "Complete the full prescribed course; seek care for rash or allergic swelling."),
+    "moxikind": ("Bacterial infections (amoxicillin + clavulanate)", "Check for penicillin allergy; finish the full course."),
     "amoxicillin": ("Bacterial infections (throat, chest, ear, dental, or urinary tract)", "Check for penicillin allergy; finish the full course as directed."),
     "azithromycin": ("Bacterial respiratory, throat, ear, or soft-tissue infections", "Take as scheduled; report severe diarrhea or irregular heartbeat."),
+    "azee": ("Bacterial respiratory, throat, or skin infections (azithromycin)", "Take as directed; complete the prescribed course."),
+    "azithral": ("Bacterial infections (azithromycin)", "Complete the full prescribed course."),
     "cefixime": ("Bacterial respiratory, throat, ear, or urinary tract infections", "Complete the full prescribed course even if symptoms improve early."),
+    "taxim-o": ("Bacterial infections (cefixime)", "Complete the prescribed course."),
+    "zifi": ("Bacterial infections (cefixime)", "Complete the prescribed course."),
+    "cefuroxime": ("Bacterial respiratory, sinus, ear, or urinary infections", "Usually taken after food for better absorption."),
+    "ceftum": ("Bacterial infections (cefuroxime)", "Take after meals; finish the prescribed course."),
+    "ofloxacin": ("Bacterial urinary, gut, or respiratory infections", "Avoid dairy/antacids near dosing; report tendon pain."),
     "ciprofloxacin": ("Bacterial infections (urinary, gastrointestinal, or certain respiratory)", "Avoid dairy/antacids near dosing; report tendon pain immediately."),
+    "ciplox": ("Bacterial infections (ciprofloxacin)", "Avoid dairy/antacids near dosing."),
+    "metronidazole": ("Certain bacterial or parasitic gut/dental infections", "Avoid alcohol during treatment and for 48 hours after."),
+    "flagyl": ("Bacterial/parasitic gut or dental infections (metronidazole)", "Strictly avoid alcohol while taking."),
+    "doxycycline": ("Bacterial skin, respiratory, or certain vector-borne infections", "Take with plenty of water and stay upright for 30 minutes."),
+
+    # Gastric / Acid protection / Anti-nausea
     "pantoprazole": ("Acid reflux (GERD), acidity, heartburn, and stomach protection", "Usually taken before breakfast on an empty stomach."),
     "pantocid": ("Acid reflux, acidity, heartburn, and stomach protection", "Usually taken 30–60 minutes before food."),
-    "omeprazole": ("Acid reflux, heartburn, gastritis, and stomach ulcer protection", "Swallow whole before a meal; discuss long-term use with your doctor."),
+    "pan 40": ("Acid reflux, acidity, and stomach protection (pantoprazole)", "Usually taken before breakfast."),
     "pan-d": ("Acidity, reflux, nausea, and bloating", "Usually taken before meals as directed."),
+    "pan-l": ("Acidity, reflux, and indigestion (pantoprazole + levosulpiride)", "Usually taken before breakfast."),
+    "rabeprazole": ("Acid reflux, ulcers, and stomach protection", "Usually taken before meals."),
+    "razo": ("Acid reflux and stomach protection (rabeprazole)", "Take before breakfast unless directed otherwise."),
+    "rabekind": ("Acid reflux and acidity (rabeprazole)", "Usually taken before meals."),
+    "esomeprazole": ("Acid reflux, heartburn, and stomach protection", "Usually taken before a meal."),
+    "nexpro": ("Acid reflux and stomach protection (esomeprazole)", "Usually taken before meals."),
+    "sompraz": ("Acid reflux and acidity (esomeprazole)", "Usually taken before meals."),
+    "omeprazole": ("Acid reflux, heartburn, gastritis, and stomach ulcer protection", "Swallow whole before a meal; discuss long-term use with your doctor."),
+    "omez": ("Acid reflux and stomach protection (omeprazole)", "Usually taken before meals."),
+    "sucralfate": ("Stomach ulcers and mucosal lining protection (syrup/tablet)", "Usually taken on an empty stomach before meals."),
+    "sucrafil": ("Stomach ulcer/gastritis protection (sucralfate)", "Shake well if syrup; usually taken before meals."),
+    "domperidone": ("Nausea, vomiting, and fullness/bloating", "Usually taken 15–30 minutes before food."),
+    "ondansetron": ("Nausea and vomiting control", "Seek care if unable to keep fluids down."),
+    "emeset": ("Nausea and vomiting (ondansetron)", "Take as directed."),
+    "cremaffin": ("Constipation relief (laxative syrup)", "Drink plenty of water; avoid long-term daily use without advice."),
+
+    # Allergy & Respiratory
     "cetirizine": ("Allergies, sneezing, runny nose, itchy eyes, and hives", "May cause mild drowsiness in some people."),
+    "okacet": ("Allergies, sneezing, and cold symptoms (cetirizine)", "May cause mild drowsiness."),
+    "cetzine": ("Allergies and sneezing (cetirizine)", "May cause mild drowsiness."),
     "levocetirizine": ("Allergic rhinitis, sneezing, itching, and hives", "May cause mild drowsiness; avoid alcohol."),
+    "levocet": ("Allergic rhinitis and sneezing (levocetirizine)", "May cause mild drowsiness."),
     "montair": ("Allergic rhinitis and asthma symptom control", "Usually taken once daily in the evening."),
+    "montek": ("Allergies and asthma control (montelukast)", "Usually taken in the evening."),
+    "fexofenadine": ("Allergies and hives (non-drowsy antihistamine)", "Avoid taking with fruit juices like orange or apple juice."),
+    "allegra": ("Allergies and hives (fexofenadine)", "Take with water, not fruit juice."),
     "grilinctus": ("Dry cough and throat irritation", "May cause drowsiness; measure dose accurately."),
     "ascoril": ("Wet/productive cough and chest congestion", "Consult a doctor if cough lasts over a week or fever worsens."),
+    "benadryl": ("Cough, throat irritation, or allergy relief", "May cause significant drowsiness."),
+    "ambrodil": ("Wet cough and thick mucus clearance (ambroxol)", "Drink extra fluids while taking."),
+    "albuterol": ("Asthma / breathing difficulty (quick-relief rescue inhaler)", "Seek urgent care if shortness of breath does not improve after rescue puffs."),
+    "salbutamol": ("Asthma / wheezing (quick-relief inhaler or nebulizer)", "Seek urgent care if breathing does not improve."),
+    "asthalin": ("Asthma / wheezing relief (salbutamol)", "Carry as rescue inhaler; check spacer technique."),
+    "budecort": ("Asthma / airway inflammation control (preventer inhaler)", "Rinse mouth after each use to prevent throat thrush."),
+    "foracort": ("Asthma / COPD maintenance control (inhaled steroid + bronchodilator)", "Rinse mouth after use; not a sudden-attack rescue inhaler."),
+
+    # Diabetes, Blood Pressure, Heart & Thyroid
     "metformin": ("Type 2 diabetes (lowers high blood sugar)", "Take with meals; confirm with doctor during kidney problems or dehydration."),
+    "glycomet": ("Type 2 diabetes (metformin)", "Take with meals; monitor blood sugar."),
+    "glimepiride": ("Type 2 diabetes (lowers blood sugar)", "Take with breakfast/meal; watch for low blood sugar (shakiness, sweating)."),
+    "amaryl": ("Type 2 diabetes (glimepiride)", "Watch for low blood sugar if skipping meals."),
+    "sitagliptin": ("Type 2 diabetes (blood sugar control)", "Take as prescribed; monitor glucose."),
+    "dapagliflozin": ("Type 2 diabetes, heart failure, or kidney protection", "Stay well hydrated; report genital/urinary infection symptoms."),
+    "empagliflozin": ("Type 2 diabetes, heart failure, or kidney protection", "Stay hydrated; watch for dizziness or urinary symptoms."),
     "insulin": ("Diabetes mellitus (controls high blood sugar)", "Monitor blood glucose closely to prevent low blood sugar (hypoglycemia)."),
     "telmisartan": ("High blood pressure (hypertension) and heart protection", "Monitor blood pressure; avoid potassium supplements unless directed."),
+    "telma": ("High blood pressure (telmisartan)", "Monitor blood pressure regularly."),
     "amlodipine": ("High blood pressure (hypertension) and chest pain (angina)", "Rise slowly to avoid dizziness; report significant ankle swelling."),
+    "amlong": ("High blood pressure (amlodipine)", "Report persistent ankle swelling."),
+    "losartan": ("High blood pressure and kidney/heart protection", "Avoid excess potassium salt substitutes unless advised."),
     "lisinopril": ("High blood pressure (hypertension) and kidney/heart protection", "Report persistent dry cough, dizziness, or swelling of lips/face."),
+    "ramipril": ("High blood pressure and heart protection", "Report persistent dry cough or lip/face swelling."),
     "metoprolol": ("High blood pressure, fast heart rate, and post-heart-surgery protection", "Do not stop suddenly without consulting your doctor."),
+    "bisoprolol": ("High blood pressure and heart rhythm/failure support", "Do not stop abruptly."),
     "aspirin": ("Heart attack/stroke prevention (blood thinner) or mild pain/fever", "Increases bleeding risk; check with doctor before combining with painkillers."),
+    "ecosprin": ("Heart attack/stroke prevention (low-dose aspirin)", "Do not stop without cardiologist/doctor approval; watch for bleeding."),
+    "clopidogrel": ("Blood clot/stent/stroke prevention (antiplatelet)", "Increases bleeding risk; inform dentists/surgeons before procedures."),
     "atorvastatin": ("High cholesterol and cardiovascular risk reduction", "Report unexplained muscle pain, tenderness, or weakness."),
+    "rosuvastatin": ("High cholesterol and heart risk reduction", "Report unexplained muscle pain or weakness."),
     "furosemide": ("Fluid retention (edema), heart failure, and high blood pressure", "Increases urination; monitor weight and report severe dizziness or cramps."),
+    "lasix": ("Fluid retention (edema) and blood pressure (furosemide)", "Monitor weight and electrolytes as advised."),
     "enoxaparin": ("Prevention or treatment of blood clots (DVT / pulmonary embolism)", "Watch for unusual bleeding, bruising, or swelling."),
-    "albuterol": ("Asthma / breathing difficulty (quick-relief rescue inhaler)", "Seek urgent care if shortness of breath does not improve after rescue puffs."),
-    "prednisolone": ("Inflammation, severe asthma flare, or allergic reactions", "Take with food; do not stop abruptly after prolonged courses."),
-    "oxycodone": ("Severe acute or post-surgical pain", "Causes drowsiness and slows breathing; do not drive or combine with alcohol."),
-    "celecoxib": ("Joint pain, arthritis, and post-surgical inflammation", "Take with food; increases stomach/heart/kidney risk in some patients."),
-    "docusate": ("Constipation relief (stool softener, often with pain medicines)", "Drink adequate water while taking."),
-    "shelcal": ("Calcium and vitamin D supplementation (bone health)", "Space apart from certain antibiotics or thyroid medicines."),
-    "becosules": ("Vitamin B-complex and C supplementation (nutritional support)", "Generally taken once daily after a meal."),
+    "thyronorm": ("Hypothyroidism / underactive thyroid (levothyroxine)", "Take on an empty stomach 30–60 min before breakfast; space from calcium/iron."),
+    "levothyroxine": ("Hypothyroidism / thyroid hormone replacement", "Take on an empty stomach; keep brand consistent."),
+    "eltroxin": ("Hypothyroidism (levothyroxine)", "Take on an empty stomach before morning tea/food."),
 }
 
 # Coarse therapeutic families for conservative mismatch cross-checking
@@ -78,7 +196,9 @@ _FAMILY_KEYWORDS: Dict[str, Tuple[str, ...]] = {
     "pain_ortho": (
         "pain", "bodyache", "headache", "surgery", "surgical", "post-op", "knee",
         "joint", "arthroplasty", "fracture", "sprain", "swelling", "inflammation",
-        "arthritis", "trauma", "concussion", "fall", "tooth", "dental",
+        "arthritis", "spondylitis", "ankylosing", "spine", "spinal", "back", "neck",
+        "nerve", "neuropathic", "sciatica", "muscle spasm", "autoimmune", "hla",
+        "opioid", "trauma", "concussion", "fall", "tooth", "dental",
     ),
     "gastric": (
         "acidity", "acid reflux", "reflux", "gerd", "heartburn", "ulcer",
@@ -237,16 +357,75 @@ def check_diagnosis_mismatch(diagnosis: str, treats_illness: Optional[str], med_
     )
 
 
+def _resolve_indian_brands_with_gemini(
+    meds: list,
+    diagnosis: str,
+    api_key: Optional[str] = None,
+) -> Dict[str, Dict[str, Any]]:
+    """
+    For unrecognized Indian brand names or slightly misread cursive drug names not found
+    in our reference table or OpenFDA, asks Gemini to identify the likely generic salt in
+    context of the diagnosis. Results are always labeled as AI-assisted estimates and kept
+    flagged for pharmacist verification.
+    """
+    key = (api_key or os.environ.get("GEMINI_API_KEY") or "").lstrip("\ufeff").strip()
+    if not key or not meds or os.environ.get("PYTEST_CURRENT_TEST"):
+        return {}
+
+    try:
+        from google import genai
+        from google.genai import types
+        from .document_parser import SUPPORTED_GEMINI_MODELS
+
+        client = genai.Client(api_key=key)
+        items = [{"id": m.id, "name": m.name, "dosage": m.dosage, "source_snippet": m.source_snippet or ""} for m in meds]
+        prompt = (
+            "You are assisting a patient in India who scanned a doctor's prescription. "
+            f"Prescription diagnosis/notes: {diagnosis or 'Not specified'}.\n"
+            "For each medication below that was not found in our standard drug table, identify whether it is "
+            "a real Indian/international brand name or a minor OCR misspelling of a real medicine.\n"
+            "RULES:\n"
+            "- If it is clearly illegible/garbled/nonsense, set is_legible_drug=false and leave generic_salt/treats_illness null.\n"
+            "- If it looks like a real Indian brand or minor cursive typo (e.g. 'Predsone' -> Prednisone/Prednisolone), "
+            "set is_legible_drug=true, provide generic_salt, a plain 1-sentence treats_illness, and a short key_warning.\n"
+            "- Mention if a dosage looks unusual (e.g. '81' without mg).\n"
+            "Respond ONLY with a JSON array of objects with keys: "
+            "id, is_legible_drug, generic_salt, treats_illness, key_warning, note.\n"
+            f"Medications:\n{json.dumps(items)}"
+        )
+
+        for model_name in SUPPORTED_GEMINI_MODELS:
+            try:
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(response_mime_type="application/json"),
+                )
+                raw = (resp.text or "").strip()
+                if not raw:
+                    continue
+                parsed = json.loads(raw)
+                if isinstance(parsed, list):
+                    return {str(entry.get("id")): entry for entry in parsed if isinstance(entry, dict) and entry.get("id")}
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return {}
+
+
 def enrich_care_plan_medications(
     care_plan: CarePlan,
     ocr_source: Optional[str] = None,
     ocr_confidence: Optional[float] = None,
+    api_key: Optional[str] = None,
 ) -> CarePlan:
-    """Attaches verified illness info, source, pharmacist-check flags, and mismatch warnings."""
+    """Attaches verified illness info, Indian brand/salt resolution, pharmacist-check flags, and mismatch warnings."""
     is_photo_draft = ocr_source == "browser_ocr_photo" or (
         ocr_confidence is not None and ocr_confidence < 80
     )
 
+    unresolved_meds = []
     for med in care_plan.medications:
         info = lookup_drug_info(med.name)
         med.treats_illness = info["treats_illness"]
@@ -255,7 +434,31 @@ def enrich_care_plan_medications(
 
         if med.treats_illness and (not med.purpose or med.purpose == "Therapeutic prescription"):
             med.purpose = med.treats_illness
+        elif not med.drug_info_source:
+            unresolved_meds.append(med)
 
+    # Batch-resolve any remaining Indian brand names / minor cursive misreads via Gemini
+    resolved_map = _resolve_indian_brands_with_gemini(unresolved_meds, care_plan.diagnosis_summary, api_key=api_key)
+    for med in unresolved_meds:
+        entry = resolved_map.get(med.id)
+        if not entry or not entry.get("is_legible_drug"):
+            continue
+        salt = (entry.get("generic_salt") or "").strip()
+        # Cross-check the resolved salt against our verified reference/OpenFDA first!
+        salt_info = lookup_drug_info(salt) if salt else {"treats_illness": None, "key_warning": None, "source": None}
+        treats = salt_info["treats_illness"] or (entry.get("treats_illness") or "").strip() or None
+        warning = salt_info["key_warning"] or (entry.get("key_warning") or "").strip() or None
+        if treats:
+            prefix = f"Likely {salt} — " if salt and salt.lower() not in med.name.lower() else ""
+            med.treats_illness = f"{prefix}{treats}"
+            med.purpose = med.treats_illness
+            med.key_warning = warning
+            med.drug_info_source = "AI-Assisted Match (Indian Rx) — Verify"
+            note = (entry.get("note") or "").strip()
+            if note:
+                med.clarification_note = note
+
+    for med in care_plan.medications:
         mismatch = check_diagnosis_mismatch(
             care_plan.diagnosis_summary,
             med.treats_illness,
@@ -264,8 +467,9 @@ def enrich_care_plan_medications(
         med.diagnosis_mismatch_warning = mismatch
 
         low_conf = med.confidence_score < 0.85 or is_photo_draft
+        ai_estimated = bool(med.drug_info_source and "AI-Assisted" in med.drug_info_source)
         unverified_drug = med.drug_info_source is None
-        med.needs_pharmacist_verification = bool(mismatch or low_conf or unverified_drug)
+        med.needs_pharmacist_verification = bool(mismatch or low_conf or unverified_drug or ai_estimated)
 
         if mismatch:
             med.validation_status = ValidationStatus.FLAGGED_AMBIGUOUS
@@ -275,8 +479,12 @@ def enrich_care_plan_medications(
             if not med.clarification_note:
                 if unverified_drug:
                     med.clarification_note = (
-                        f"'{med.name}' was not found in our medicine reference. "
-                        "Confirm the exact medicine name, illness use, and dose with your pharmacist."
+                        f"Handwriting for '{med.name}' could not be matched confidently. "
+                        "Edit the name using your medicine strip or confirm with your pharmacist."
+                    )
+                elif ai_estimated:
+                    med.clarification_note = (
+                        f"Matched by context to help you cross-check — confirm '{med.name}' on the medicine strip."
                     )
                 else:
                     med.clarification_note = (

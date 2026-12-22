@@ -103,3 +103,73 @@ def test_drug_lookup_api_endpoint():
     data = res.json()
     assert "fever" in data["treats_illness"].lower()
     assert data["source"] == "CareBridge Reference"
+
+
+def test_indian_brand_shelcal_and_ankylosing_spondylitis_matching():
+    note = """
+    PATIENT: Hament, 21M.
+    DIAGNOSIS: HLA B27+ Ankylosing Spondylitis.
+    Dr. Sandeep Grover
+    Rx:
+    1. Tab Saaz 500mg BD.
+    2. Tab Nucoxia 120mg OD.
+    3. Tab Pregabid 100mg BD.
+    4. Tab Shelcal M OD.
+    5. Tab Thyronorm 50mcg OD.
+    """
+    res = client.post("/api/ingest", json={"raw_text": note})
+    assert res.status_code == 200
+    meds = {m["name"].lower(): m for m in res.json()["care_plan"]["medications"]}
+    assert any("saaz" in k for k in meds)
+    assert any("shelcal" in k for k in meds)
+    for k, m in meds.items():
+        if "saaz" in k or "nucoxia" in k or "pregabid" in k:
+            assert m["diagnosis_mismatch_warning"] is None
+            assert m["drug_info_source"] == "CareBridge Reference"
+        if "shelcal" in k:
+            assert "calcium" in m["treats_illness"].lower()
+        if "thyronorm" in k:
+            assert m["diagnosis_mismatch_warning"] is not None
+
+
+def test_unitless_suspicious_strength_is_flagged():
+    from backend.app.models.care_plan import CarePlan, MedicationItem
+    from backend.app.services.safety_auditor import SafetyAuditor
+
+    plan = CarePlan(
+        patient_name="Hament",
+        diagnosis_summary="Ankylosing Spondylitis",
+        medications=[MedicationItem(name="Tab Predsone", dosage="81", frequency="BD")],
+    )
+    audit = SafetyAuditor.audit_care_plan(plan)
+    assert any("missing a unit" in f.description.lower() for f in audit.flags)
+
+
+def test_editing_medication_name_refreshes_drug_info_immediately():
+    note = """
+    PATIENT: Hament, 21M.
+    DIAGNOSIS: Ankylosing Spondylitis.
+    Rx:
+    1. Tab Xyzbrand 10mg OD.
+    """
+    ingest = client.post("/api/ingest", json={"raw_text": note})
+    assert ingest.status_code == 200
+    plan_id = ingest.json()["care_plan"]["id"]
+    med = ingest.json()["care_plan"]["medications"][0]
+    assert med["treats_illness"] is None
+
+    upd = client.post(
+        f"/api/careplan/{plan_id}/validate",
+        json={
+            "item_type": "medication",
+            "item_id": med["id"],
+            "new_status": "HUMAN_VALIDATED",
+            "updated_fields": {"name": "Prednisolone", "dosage": "10mg"},
+        },
+    )
+    assert upd.status_code == 200
+    updated_med = upd.json()["updated_item"]
+    assert updated_med["treats_illness"] is not None
+    assert "inflammation" in updated_med["treats_illness"].lower()
+    assert updated_med["drug_info_source"] == "CareBridge Reference"
+    assert updated_med["clarification_note"] is None

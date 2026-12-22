@@ -187,6 +187,20 @@ def validate_item(plan_id: str, req: ValidateItemRequest):
                     for k, v in req.updated_fields.items():
                         if hasattr(med, k):
                             setattr(med, k, v)
+                    # When user edits a medication name (e.g. from the pharmacy strip), refresh Indian/OpenFDA lookup immediately
+                    if "name" in req.updated_fields and req.updated_fields["name"]:
+                        from .services.drug_info_service import check_diagnosis_mismatch
+                        info = lookup_drug_info(med.name)
+                        med.treats_illness = info["treats_illness"]
+                        med.drug_info_source = info["source"]
+                        med.key_warning = info["key_warning"]
+                        if info["treats_illness"]:
+                            med.purpose = info["treats_illness"]
+                        med.diagnosis_mismatch_warning = check_diagnosis_mismatch(
+                            plan.diagnosis_summary, med.treats_illness, med.name
+                        )
+                        med.needs_pharmacist_verification = bool(med.diagnosis_mismatch_warning or not info["source"])
+                        med.clarification_note = med.diagnosis_mismatch_warning if med.diagnosis_mismatch_warning else None
                 med.validation_status = req.new_status
                 if req.clarification_note:
                     med.clarification_note = req.clarification_note
@@ -376,7 +390,7 @@ async def upload_document(
         else "plain_text" if file_type == "TEXT"
         else "browser_ocr_photo"
     )
-    enrich_care_plan_medications(care_plan, ocr_source=care_plan.ocr_source)
+    enrich_care_plan_medications(care_plan, ocr_source=care_plan.ocr_source, api_key=effective_api_key)
     audit_result = SafetyAuditor.audit_care_plan(care_plan)
 
     CARE_PLANS[care_plan.id] = care_plan
