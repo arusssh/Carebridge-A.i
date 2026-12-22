@@ -108,7 +108,7 @@ interface GuardScenario {
 const GUARD_SCENARIOS: GuardScenario[] = [
   {
     id: 'safe',
-    label: 'Prescribed Cold Regimen',
+    label: 'Cold Regimen',
     medicationText: 'Tab. Coldact Plus (1 TDS) + Tab. Fevastin Plus (1 TDS for 2 days)',
     dailyMg: '1,500 / 4,000 mg cap',
     ceilingPct: 37.5,
@@ -120,7 +120,7 @@ const GUARD_SCENARIOS: GuardScenario[] = [
   },
   {
     id: 'overdose',
-    label: 'Extra Unprescribed Dolo 650',
+    label: 'Extra Dolo 650',
     medicationText: 'Coldact Plus + Fevastin Plus + 4 extra Dolo 650 self-doses',
     dailyMg: '4,100 / 4,000 mg cap',
     ceilingPct: 100,
@@ -132,7 +132,7 @@ const GUARD_SCENARIOS: GuardScenario[] = [
   },
   {
     id: 'ambiguous',
-    label: 'Blurry Handwriting Strength',
+    label: 'Blurry Strength',
     medicationText: 'Take pain medication SOS (illegible mg value on hospital summary)',
     dailyMg: 'Strength unspecified',
     ceilingPct: 15,
@@ -222,48 +222,50 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     >
       {/* Top Bar — plain, shared margin, zero chrome or glass */}
       <header
-        style={{ paddingInline: 'var(--cb-margin)', paddingBlock: '1.25rem' }}
-        className="w-full flex items-center justify-between gap-4"
+        style={{ paddingInline: 'var(--cb-margin)', paddingBlock: '1.35rem' }}
+        className="w-full"
       >
-        <a
-          href="#top"
-          className="inline-flex items-center"
-          style={{ textDecoration: 'none' }}
-          aria-label="CareBridge home"
-        >
-          <BrandLogo variant="dark" size="md" knockoutColor="#0c2920" />
-        </a>
+        <div className="cb-container flex items-center justify-between gap-4">
+          <a
+            href="#top"
+            className="inline-flex items-center"
+            style={{ textDecoration: 'none' }}
+            aria-label="CareBridge home"
+          >
+            <BrandLogo variant="dark" size="md" knockoutColor="#0c2920" />
+          </a>
 
-        <nav className="hidden md:flex items-center gap-8" aria-label="Primary sections">
-          {[
-            { label: 'Method', href: '#method' },
-            { label: 'Guard', href: '#guard' },
-            { label: 'Safety', href: '#safety' },
-            { label: 'Questions', href: '#faq' }
-          ].map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="cb-nav-link font-medium"
-              style={{ color: '#cde2d8', fontSize: 'var(--step-small)' }}
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
+          <nav className="hidden md:flex items-center gap-8" aria-label="Primary sections">
+            {[
+              { label: 'Method', href: '#method' },
+              { label: 'Guard', href: '#guard' },
+              { label: 'Safety', href: '#safety' },
+              { label: 'Questions', href: '#faq' }
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="cb-nav-link font-medium"
+                style={{ color: '#cde2d8', fontSize: 'var(--step-small)' }}
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
 
-        <button
-          type="button"
-          onClick={onOpenSignIn}
-          className="tactile-btn cb-motif-btn px-5 py-2.5 font-semibold cursor-pointer"
-          style={{
-            backgroundColor: 'var(--cb-accent-bright)',
-            color: 'var(--cb-forest-deep)',
-            fontSize: 'var(--step-small)'
-          }}
-        >
-          Sign In
-        </button>
+          <button
+            type="button"
+            onClick={onOpenSignIn}
+            className="tactile-btn cb-motif-btn px-5 py-2.5 font-semibold cursor-pointer"
+            style={{
+              backgroundColor: 'var(--cb-accent-bright)',
+              color: 'var(--cb-forest-deep)',
+              fontSize: 'var(--step-small)'
+            }}
+          >
+            Sign In
+          </button>
+        </div>
       </header>
 
       <main id="top" className="flex-1">
@@ -274,197 +276,197 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             backgroundColor: 'var(--cb-forest)',
             color: 'var(--cb-ground)',
             paddingInline: 'var(--cb-margin)',
-            paddingTop: 'clamp(1.25rem, 3vw, 2.5rem)',
+            paddingTop: 'clamp(1.75rem, 3.5vw, 3.25rem)',
             paddingBottom: '0'
           }}
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-end pb-10">
-            <div className="lg:col-span-7">
-              <h1
-                className="font-extrabold m-0"
-                style={{
-                  fontSize: 'var(--step-display)',
-                  lineHeight: 0.94,
-                  letterSpacing: '-0.035em',
-                  color: '#ffffff',
-                  maxWidth: '14ch',
-                  textWrap: 'balance'
-                }}
-              >
-                From clinic slip
-                <br />
-                to safe recovery.
-              </h1>
-            </div>
-
-            <div className="lg:col-span-5 space-y-5">
-              <p
-                className="m-0"
-                style={{
-                  fontSize: 'var(--step-body)',
-                  lineHeight: 1.5,
-                  color: '#d4e6dd',
-                  maxWidth: '46ch',
-                  textWrap: 'pretty'
-                }}
-              >
-                Turn prescriptions and discharge summaries into checked daily schedules, see what each medicine treats, and audit safe daily drug ceilings before taking a dose.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-5">
-                <button
-                  type="button"
-                  onClick={() => onTryDemo('Arjun')}
-                  className="tactile-btn cb-motif-btn inline-flex items-center gap-2.5 px-6 py-3.5 font-bold cursor-pointer"
+          <div className="cb-container">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end pb-12 lg:pb-14">
+              <div className="lg:col-span-7">
+                <h1
+                  className="font-extrabold"
                   style={{
-                    backgroundColor: 'var(--cb-accent-bright)',
-                    color: 'var(--cb-forest-deep)',
-                    fontSize: 'var(--step-small)'
-                  }}
-                >
-                  <span>Try Live Clinic Slip</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onOpenScanner}
-                  className="cb-text-link font-semibold bg-transparent p-0 cursor-pointer"
-                  style={{ color: '#f4f7f5', fontSize: 'var(--step-small)' }}
-                >
-                  Scan your own prescription
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Interactive 5-Tab Medical Record File Stack (One-Motif Hero Anchor) */}
-          <div className="pt-2">
-            {/* Folder Tabs Row */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5 items-end" role="tablist" aria-label="CareBridge Clinical Record Tabs">
-              {CLINICAL_FOLDERS.map((folder, idx) => {
-                const isSelected = idx === activeFolderIdx;
-                return (
-                  <button
-                    key={folder.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => setActiveFolderIdx(idx)}
-                    className="cb-motif-tab cb-hero-enter px-3 lg:px-4 py-3 text-left font-bold cursor-pointer whitespace-nowrap truncate"
-                    style={{
-                      backgroundColor: folder.bg,
-                      color: folder.ink,
-                      fontSize: 'var(--step-small)',
-                      opacity: isSelected ? 1 : 0.84,
-                      transform: isSelected ? 'translateY(0)' : 'translateY(6px)',
-                      transition: 'transform 220ms var(--ease-ui), opacity 220ms ease',
-                      '--delay': `${idx * 65}ms`
-                    } as React.CSSProperties}
-                  >
-                    {folder.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Active Folder Folio Body */}
-            <div
-              role="tabpanel"
-              aria-label={activeFolder.label}
-              className="cb-folder-panel grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
-              style={{
-                backgroundColor: activeFolder.bg,
-                color: activeFolder.ink,
-                padding: 'clamp(1.5rem, 3.5vw, 3.25rem)'
-              }}
-            >
-              <div key={activeFolder.id} className="lg:col-span-6 space-y-5 cb-folio-swap">
-                <h2
-                  className="m-0 font-extrabold"
-                  style={{
-                    fontSize: 'var(--step-lead)',
-                    lineHeight: 1.08,
-                    letterSpacing: '-0.025em',
-                    color: activeFolder.ink,
-                    maxWidth: '24ch',
+                    fontSize: 'var(--step-display)',
+                    lineHeight: 1.04,
+                    letterSpacing: '-0.03em',
+                    color: '#ffffff',
+                    maxWidth: '14ch',
                     textWrap: 'balance'
                   }}
                 >
-                  {activeFolder.heading}
-                </h2>
+                  From clinic slip
+                  <br />
+                  to safe recovery.
+                </h1>
+              </div>
 
+              <div className="lg:col-span-5 flex flex-col gap-6">
                 <p
-                  className="m-0"
                   style={{
                     fontSize: 'var(--step-body)',
-                    lineHeight: 1.55,
-                    color: activeFolder.muted,
-                    maxWidth: '52ch',
+                    lineHeight: 1.62,
+                    color: '#d4e6dd',
+                    maxWidth: '46ch',
                     textWrap: 'pretty'
                   }}
                 >
-                  {activeFolder.summary}
+                  Turn prescriptions and discharge summaries into checked daily schedules, see what each medicine treats, and audit safe daily drug ceilings before taking a dose.
                 </p>
 
-                <div
-                  className="p-4 space-y-1.5"
-                  style={{
-                    backgroundColor: '#ffffff',
-                    color: '#0d1f18'
-                  }}
-                >
-                  <p className="m-0 font-semibold" style={{ fontSize: 'var(--step-small)' }}>
-                    {activeFolder.detailPrimary}
-                  </p>
-                  <p
-                    className="m-0"
-                    style={{
-                      fontSize: 'var(--step-small)',
-                      color: '#3b5349'
-                    }}
-                  >
-                    {activeFolder.detailSecondary}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-5 pt-1">
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                   <button
                     type="button"
-                    onClick={() => triggerFolderAction(activeFolder.actionType)}
-                    className="tactile-btn cb-motif-btn inline-flex items-center gap-2 px-5 py-3 font-bold cursor-pointer"
+                    onClick={() => onTryDemo('Arjun')}
+                    className="tactile-btn cb-motif-btn inline-flex items-center gap-2.5 px-6 py-3.5 font-bold cursor-pointer"
                     style={{
-                      backgroundColor: '#0c2920',
-                      color: '#f4f7f5',
+                      backgroundColor: 'var(--cb-accent-bright)',
+                      color: 'var(--cb-forest-deep)',
                       fontSize: 'var(--step-small)'
                     }}
                   >
-                    <span>{activeFolder.actionLabel}</span>
+                    <span>Try Live Clinic Slip</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
 
                   <button
                     type="button"
-                    onClick={onOpenSignIn}
+                    onClick={onOpenScanner}
                     className="cb-text-link font-semibold bg-transparent p-0 cursor-pointer"
-                    style={{ color: activeFolder.ink, fontSize: 'var(--step-small)' }}
+                    style={{ color: '#f4f7f5', fontSize: 'var(--step-small)' }}
                   >
-                    Sign in with MRN
+                    Scan your own prescription
                   </button>
                 </div>
               </div>
+            </div>
 
-              <div className="lg:col-span-6">
-                <figure className="m-0 cb-motif-frame overflow-hidden">
-                  <img
-                    key={activeFolder.id}
-                    src={activeFolder.photo}
-                    alt={activeFolder.photoAlt}
-                    width={1200}
-                    height={900}
-                    className="w-full h-auto block object-cover aspect-[4/3] cb-photo-shutter cb-photo-drift"
-                  />
-                </figure>
+            {/* Interactive 4-Tab Medical Record File Stack (One-Motif Hero Anchor) */}
+            <div className="pt-2">
+              {/* Folder Tabs Row */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5 items-end" role="tablist" aria-label="CareBridge Clinical Record Tabs">
+                {CLINICAL_FOLDERS.map((folder, idx) => {
+                  const isSelected = idx === activeFolderIdx;
+                  return (
+                    <button
+                      key={folder.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      onClick={() => setActiveFolderIdx(idx)}
+                      className={`cb-motif-tab cb-hero-enter px-4 lg:px-5 py-3.5 text-left font-bold cursor-pointer whitespace-nowrap truncate ${
+                        isSelected ? 'opacity-100 md:translate-y-0' : 'opacity-85 md:translate-y-1.5'
+                      }`}
+                      style={{
+                        backgroundColor: folder.bg,
+                        color: folder.ink,
+                        fontSize: 'var(--step-small)',
+                        transition: 'transform 220ms var(--ease-ui), opacity 220ms ease',
+                        '--delay': `${idx * 65}ms`
+                      } as React.CSSProperties}
+                    >
+                      {folder.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Active Folder Folio Body */}
+              <div
+                role="tabpanel"
+                aria-label={activeFolder.label}
+                className="cb-folder-panel grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center"
+                style={{
+                  backgroundColor: activeFolder.bg,
+                  color: activeFolder.ink,
+                  padding: 'clamp(1.75rem, 3.8vw, 3.5rem)'
+                }}
+              >
+                <div key={activeFolder.id} className="lg:col-span-6 flex flex-col gap-5 cb-folio-swap">
+                  <h2
+                    className="font-extrabold"
+                    style={{
+                      fontSize: 'var(--step-lead)',
+                      lineHeight: 1.16,
+                      letterSpacing: '-0.022em',
+                      color: activeFolder.ink,
+                      maxWidth: '24ch',
+                      textWrap: 'balance'
+                    }}
+                  >
+                    {activeFolder.heading}
+                  </h2>
+
+                  <p
+                    style={{
+                      fontSize: 'var(--step-body)',
+                      lineHeight: 1.62,
+                      color: activeFolder.muted,
+                      maxWidth: '50ch',
+                      textWrap: 'pretty'
+                    }}
+                  >
+                    {activeFolder.summary}
+                  </p>
+
+                  <div
+                    className="p-5 flex flex-col gap-2"
+                    style={{
+                      backgroundColor: '#ffffff',
+                      color: '#0d1f18'
+                    }}
+                  >
+                    <p className="font-semibold" style={{ fontSize: 'var(--step-small)', lineHeight: 1.48 }}>
+                      {activeFolder.detailPrimary}
+                    </p>
+                    <p
+                      style={{
+                        fontSize: 'var(--step-small)',
+                        lineHeight: 1.5,
+                        color: '#3b5349'
+                      }}
+                    >
+                      {activeFolder.detailSecondary}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => triggerFolderAction(activeFolder.actionType)}
+                      className="tactile-btn cb-motif-btn inline-flex items-center gap-2 px-6 py-3.5 font-bold cursor-pointer"
+                      style={{
+                        backgroundColor: '#0c2920',
+                        color: '#f4f7f5',
+                        fontSize: 'var(--step-small)'
+                      }}
+                    >
+                      <span>{activeFolder.actionLabel}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={onOpenSignIn}
+                      className="cb-text-link font-semibold bg-transparent p-0 cursor-pointer"
+                      style={{ color: activeFolder.ink, fontSize: 'var(--step-small)' }}
+                    >
+                      Sign in with MRN
+                    </button>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-6">
+                  <figure className="cb-motif-frame overflow-hidden">
+                    <img
+                      key={activeFolder.id}
+                      src={activeFolder.photo}
+                      alt={activeFolder.photoAlt}
+                      width={1200}
+                      height={900}
+                      className="w-full h-auto block object-cover aspect-[4/3] cb-photo-shutter cb-photo-drift"
+                    />
+                  </figure>
+                </div>
               </div>
             </div>
           </div>
@@ -477,133 +479,134 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             backgroundColor: 'var(--cb-ground)',
             color: 'var(--cb-ink)',
             paddingInline: 'var(--cb-margin)',
-            paddingBlock: 'clamp(4.5rem, 9vw, 8.5rem)'
+            paddingBlock: 'clamp(5rem, 9vw, 8.5rem)'
           }}
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end pb-12">
-            <div className="lg:col-span-7 cb-reveal">
-              <h2
-                className="m-0 font-extrabold"
-                style={{
-                  fontSize: 'var(--step-head)',
-                  lineHeight: 1.0,
-                  letterSpacing: '-0.03em',
-                  color: 'var(--cb-ink)',
-                  maxWidth: '16ch'
-                }}
-              >
-                Paper ends at the counter
-              </h2>
+          <div className="cb-container">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-end pb-14">
+              <div className="lg:col-span-7 cb-reveal">
+                <h2
+                  className="font-extrabold"
+                  style={{
+                    fontSize: 'var(--step-head)',
+                    lineHeight: 1.08,
+                    letterSpacing: '-0.025em',
+                    color: 'var(--cb-ink)',
+                    maxWidth: '16ch'
+                  }}
+                >
+                  Paper ends at the counter
+                </h2>
+              </div>
+              <div className="lg:col-span-5 cb-reveal" style={{ '--delay': '90ms' } as React.CSSProperties}>
+                <p
+                  style={{
+                    fontSize: 'var(--step-body)',
+                    lineHeight: 1.62,
+                    color: 'var(--cb-muted)',
+                    maxWidth: '48ch'
+                  }}
+                >
+                  A pharmacist reads your slip for two minutes when dispensing boxes. CareBridge carries clinical clarity through all thirty days of recovery at home.
+                </p>
+              </div>
             </div>
-            <div className="lg:col-span-5 cb-reveal" style={{ '--delay': '90ms' } as React.CSSProperties}>
-              <p
-                className="m-0"
-                style={{
-                  fontSize: 'var(--step-body)',
-                  lineHeight: 1.55,
-                  color: 'var(--cb-muted)',
-                  maxWidth: '48ch'
-                }}
-              >
-                A pharmacist reads your slip for two minutes when dispensing boxes. CareBridge carries clinical clarity through all thirty days of recovery at home.
-              </p>
-            </div>
-          </div>
 
-          {/* Enlarged Proportional Clinical Time Bar */}
-          <div
-            data-ui="clinical-recovery-bar"
-            className="flex flex-col md:flex-row gap-2 w-full cb-reveal"
-            style={{ '--delay': '140ms' } as React.CSSProperties}
-          >
+            {/* Enlarged Proportional Clinical Time Bar */}
             <div
-              className="p-6 flex flex-col justify-between min-h-[156px]"
-              style={{ flex: '18 1 0%', backgroundColor: 'var(--cb-teal-tint)', color: 'var(--cb-ink)' }}
+              data-ui="clinical-recovery-bar"
+              className="flex flex-col md:flex-row gap-3 w-full cb-reveal"
+              style={{ '--delay': '140ms' } as React.CSSProperties}
             >
-              <h3 className="m-0 font-extrabold tabular-nums" style={{ fontSize: 'var(--step-lead)', lineHeight: 1.1 }}>
-                4 seconds
-              </h3>
-              <p className="m-0 pt-4" style={{ fontSize: 'var(--step-small)', color: '#243d33', maxWidth: '24ch' }}>
-                First, vision OCR reads messy ink and isolates drug rows from blank templates.
-              </p>
+              <div
+                className="p-7 flex flex-col justify-between gap-6 min-h-[172px]"
+                style={{ flex: '18 1 0%', backgroundColor: 'var(--cb-teal-tint)', color: 'var(--cb-ink)' }}
+              >
+                <h3 className="font-extrabold tabular-nums" style={{ fontSize: 'var(--step-lead)', lineHeight: 1.15 }}>
+                  4 seconds
+                </h3>
+                <p style={{ fontSize: 'var(--step-small)', lineHeight: 1.52, color: '#243d33', maxWidth: '24ch' }}>
+                  First, vision OCR reads messy ink and isolates drug rows from blank templates.
+                </p>
+              </div>
+
+              <div
+                className="p-7 flex flex-col justify-between gap-6 min-h-[172px]"
+                style={{ flex: '22 1 0%', backgroundColor: 'var(--cb-amber)', color: '#1a1608' }}
+              >
+                <h3 className="font-extrabold tabular-nums" style={{ fontSize: 'var(--step-lead)', lineHeight: 1.15 }}>
+                  2 seconds
+                </h3>
+                <p style={{ fontSize: 'var(--step-small)', lineHeight: 1.52, color: '#3b3214', maxWidth: '24ch' }}>
+                  Next, Pharmacopoeia Guard calculates ceiling limits and flags missing strengths.
+                </p>
+              </div>
+
+              <div
+                className="p-7 flex flex-col justify-between gap-6 min-h-[172px]"
+                style={{ flex: '60 1 0%', backgroundColor: 'var(--cb-forest)', color: '#f4f7f5' }}
+              >
+                <h3 className="font-extrabold tabular-nums" style={{ fontSize: 'var(--step-lead)', lineHeight: 1.15 }}>
+                  30 days at home
+                </h3>
+                <p style={{ fontSize: 'var(--step-small)', lineHeight: 1.52, color: '#cfe2d9', maxWidth: '42ch' }}>
+                  Then the recovery plan tracks daily doses, shows what each medicine is used for, and keeps red-flag symptoms within reach.
+                </p>
+              </div>
             </div>
 
-            <div
-              className="p-6 flex flex-col justify-between min-h-[156px]"
-              style={{ flex: '22 1 0%', backgroundColor: 'var(--cb-amber)', color: '#1a1608' }}
-            >
-              <h3 className="m-0 font-extrabold tabular-nums" style={{ fontSize: 'var(--step-lead)', lineHeight: 1.1 }}>
-                2 seconds
-              </h3>
-              <p className="m-0 pt-4" style={{ fontSize: 'var(--step-small)', color: '#3b3214', maxWidth: '24ch' }}>
-                Next, Pharmacopoeia Guard calculates ceiling limits and flags missing strengths.
-              </p>
-            </div>
+            {/* Human Verification & Strip Cross-Check Story */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center pt-20">
+              <div className="lg:col-span-6 cb-reveal">
+                <figure className="cb-motif-frame overflow-hidden">
+                  <img
+                    src="/images/medication-strips.jpg"
+                    alt="Silver blister tablet strips paired with water glass on ceramic surface"
+                    width={1200}
+                    height={900}
+                    loading="lazy"
+                    className="w-full h-auto block object-cover aspect-[4/3] cb-photo-drift"
+                  />
+                </figure>
+              </div>
 
-            <div
-              className="p-6 flex flex-col justify-between min-h-[156px]"
-              style={{ flex: '60 1 0%', backgroundColor: 'var(--cb-forest)', color: '#f4f7f5' }}
-            >
-              <h3 className="m-0 font-extrabold tabular-nums" style={{ fontSize: 'var(--step-lead)', lineHeight: 1.1 }}>
-                30 days at home
-              </h3>
-              <p className="m-0 pt-4" style={{ fontSize: 'var(--step-small)', color: '#cfe2d9', maxWidth: '42ch' }}>
-                Then the recovery plan tracks daily doses, shows what each medicine is used for, and keeps red-flag symptoms within reach.
-              </p>
-            </div>
-          </div>
+              <div className="lg:col-span-6 flex flex-col gap-5 cb-reveal" style={{ '--delay': '100ms' } as React.CSSProperties}>
+                <h3
+                  className="font-bold"
+                  style={{
+                    fontSize: 'var(--step-lead)',
+                    lineHeight: 1.18,
+                    letterSpacing: '-0.02em',
+                    maxWidth: '24ch'
+                  }}
+                >
+                  Match the printed foil strip
+                </h3>
 
-          {/* Human Verification & Strip Cross-Check Story */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center pt-16">
-            <div className="lg:col-span-6 cb-reveal">
-              <figure className="m-0 cb-motif-frame overflow-hidden">
-                <img
-                  src="/images/medication-strips.jpg"
-                  alt="Silver blister tablet strips paired with water glass on ceramic surface"
-                  width={1200}
-                  height={900}
-                  loading="lazy"
-                  className="w-full h-auto block object-cover aspect-[4/3] cb-photo-drift"
-                />
-              </figure>
-            </div>
+                <p
+                  style={{ fontSize: 'var(--step-body)', lineHeight: 1.64, color: 'var(--cb-muted)', maxWidth: '52ch' }}
+                >
+                  Patients cannot always read doctor cursive on paper, yet anyone holding the dispensed tablet strip can read printed brand names like Coldact Plus or Fevastin Plus.
+                </p>
 
-            <div className="lg:col-span-6 space-y-5 cb-reveal" style={{ '--delay': '100ms' } as React.CSSProperties}>
-              <h3
-                className="m-0 font-bold"
-                style={{
-                  fontSize: 'var(--step-lead)',
-                  lineHeight: 1.1,
-                  letterSpacing: '-0.02em',
-                  maxWidth: '24ch'
-                }}
-              >
-                Match the printed foil strip
-              </h3>
+                <p
+                  style={{ fontSize: 'var(--step-body)', lineHeight: 1.64, color: 'var(--cb-muted)', maxWidth: '52ch' }}
+                >
+                  Inside our Split-Horizon view, tapping any medicine zooms straight to that verbatim snippet on the slip so a patient or counter pharmacist confirms the match in seconds.
+                </p>
 
-              <p
-                className="m-0"
-                style={{ fontSize: 'var(--step-body)', lineHeight: 1.6, color: 'var(--cb-muted)', maxWidth: '52ch' }}
-              >
-                Patients cannot always read doctor cursive on paper, yet anyone holding the dispensed tablet strip can read printed brand names like Coldact Plus or Fevastin Plus.
-              </p>
-
-              <p
-                className="m-0"
-                style={{ fontSize: 'var(--step-body)', lineHeight: 1.6, color: 'var(--cb-muted)', maxWidth: '52ch' }}
-              >
-                Inside our Split-Horizon view, tapping any medicine zooms straight to that verbatim snippet on the slip so a patient or counter pharmacist confirms the match in seconds.
-              </p>
-
-              <button
-                type="button"
-                onClick={() => onTryDemo('Arjun')}
-                className="cb-text-link font-bold bg-transparent p-0 cursor-pointer inline-flex items-center gap-2"
-                style={{ color: 'var(--cb-accent-text)', fontSize: 'var(--step-small)' }}
-              >
-                <span>Open Split-Horizon workspace</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => onTryDemo('Arjun')}
+                    className="cb-text-link font-bold bg-transparent p-0 cursor-pointer inline-flex items-center gap-2"
+                    style={{ color: 'var(--cb-accent-text)', fontSize: 'var(--step-small)' }}
+                  >
+                    <span>Open Split-Horizon workspace</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -615,110 +618,113 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             backgroundColor: 'var(--cb-forest-mid)',
             color: '#f4f7f5',
             paddingInline: 'var(--cb-margin)',
-            paddingBlock: 'clamp(4.5rem, 9vw, 8.5rem)'
+            paddingBlock: 'clamp(5rem, 9vw, 8.5rem)'
           }}
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-7 space-y-7 cb-reveal">
-              <h2
-                className="m-0 font-extrabold"
-                style={{
-                  fontSize: 'var(--step-head)',
-                  lineHeight: 1.0,
-                  letterSpacing: '-0.03em',
-                  color: '#ffffff',
-                  maxWidth: '16ch'
-                }}
-              >
-                Zero guessing on overlapping drugs
-              </h2>
+          <div className="cb-container">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+              <div className="lg:col-span-7 flex flex-col gap-6 cb-reveal">
+                <h2
+                  className="font-extrabold"
+                  style={{
+                    fontSize: 'var(--step-head)',
+                    lineHeight: 1.08,
+                    letterSpacing: '-0.025em',
+                    color: '#ffffff',
+                    maxWidth: '17ch'
+                  }}
+                >
+                  Zero guessing on overlapping drugs
+                </h2>
 
-              <p
-                className="m-0"
-                style={{
-                  fontSize: 'var(--step-body)',
-                  lineHeight: 1.55,
-                  color: '#cde2d8',
-                  maxWidth: '54ch'
-                }}
-              >
-                Cold and fever remedies often contain hidden duplicate Paracetamol. Toggle a real clinical state below to inspect how CareBridge enforces safe daily limits before anything enters the schedule.
-              </p>
+                <p
+                  style={{
+                    fontSize: 'var(--step-body)',
+                    lineHeight: 1.62,
+                    color: '#d4e6dd',
+                    maxWidth: '54ch'
+                  }}
+                >
+                  Cold and fever remedies often contain hidden duplicate Paracetamol. Toggle a real clinical state below to inspect how CareBridge enforces safe daily limits before anything enters the schedule.
+                </p>
 
-              {/* Working Blown-Up Clinical Control */}
-              <div
-                data-ui="dosage-guard-simulator"
-                className="space-y-5 p-6 sm:p-8"
-                style={{ backgroundColor: activeGuard.toneBg, color: activeGuard.toneInk }}
-              >
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Dosage audit test cases">
-                  {GUARD_SCENARIOS.map((sc, sIdx) => {
-                    const active = sIdx === guardIdx;
-                    return (
-                      <button
-                        key={sc.id}
-                        type="button"
-                        onClick={() => setGuardIdx(sIdx)}
-                        className="tactile-btn cb-motif-btn px-4 py-2.5 font-bold cursor-pointer"
+                {/* Working Blown-Up Clinical Control */}
+                <div
+                  data-ui="dosage-guard-simulator"
+                  className="flex flex-col gap-6 p-6 sm:p-8 mt-2"
+                  style={{ backgroundColor: activeGuard.toneBg, color: activeGuard.toneInk }}
+                >
+                  <div className="flex flex-wrap gap-2.5" role="group" aria-label="Dosage audit test cases">
+                    {GUARD_SCENARIOS.map((sc, sIdx) => {
+                      const active = sIdx === guardIdx;
+                      return (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          onClick={() => setGuardIdx(sIdx)}
+                          className="tactile-btn cb-motif-btn px-4 py-2.5 font-bold cursor-pointer"
+                          style={{
+                            backgroundColor: active ? '#0c2920' : '#ffffff',
+                            color: active ? '#ffffff' : '#0d1f18',
+                            fontSize: 'var(--step-small)'
+                          }}
+                        >
+                          {sc.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-col gap-4 pt-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-3">
+                      <h3 className="font-extrabold" style={{ fontSize: 'var(--step-lead)', lineHeight: 1.15 }}>
+                        {activeGuard.dailyMg}
+                      </h3>
+                      <span className="font-bold flex items-center gap-1.5" style={{ fontSize: 'var(--step-small)' }}>
+                        {activeGuard.id === 'safe' ? (
+                          <ShieldCheck className="w-4 h-4 shrink-0" />
+                        ) : (
+                          <AlertTriangle className="w-4 h-4 shrink-0" />
+                        )}
+                        {activeGuard.statusTitle}
+                      </span>
+                    </div>
+
+                    {/* GPU Composited Scale Bar */}
+                    <div className="w-full h-3 overflow-hidden" style={{ backgroundColor: 'rgba(13, 31, 24, 0.14)' }}>
+                      <div
+                        className="h-full w-full cb-meter-fill"
                         style={{
-                          backgroundColor: active ? '#0c2920' : '#ffffff',
-                          color: active ? '#ffffff' : '#0d1f18',
-                          fontSize: 'var(--step-small)'
+                          backgroundColor: activeGuard.barColor,
+                          transform: `scaleX(${activeGuard.ceilingPct / 100})`
                         }}
-                      >
-                        {sc.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                      />
+                    </div>
 
-                <div className="space-y-3 pt-2">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="m-0 font-extrabold tabular-nums" style={{ fontSize: 'var(--step-lead)', lineHeight: 1.1 }}>
-                      {activeGuard.dailyMg}
-                    </h3>
-                    <span className="font-bold flex items-center gap-1.5" style={{ fontSize: 'var(--step-small)' }}>
-                      {activeGuard.id === 'safe' ? (
-                        <ShieldCheck className="w-4 h-4 shrink-0" />
-                      ) : (
-                        <AlertTriangle className="w-4 h-4 shrink-0" />
-                      )}
-                      {activeGuard.statusTitle}
-                    </span>
+                    <div className="flex flex-col gap-2 pt-1">
+                      <p className="font-semibold" style={{ fontSize: 'var(--step-small)', lineHeight: 1.5 }}>
+                        Input parsed: {activeGuard.medicationText}
+                      </p>
+                      <p style={{ fontSize: 'var(--step-small)', lineHeight: 1.58, opacity: 0.9, maxWidth: '58ch' }}>
+                        {activeGuard.statusBody}
+                      </p>
+                    </div>
                   </div>
-
-                  {/* GPU Composited Scale Bar */}
-                  <div className="w-full h-3 overflow-hidden" style={{ backgroundColor: 'rgba(13, 31, 24, 0.14)' }}>
-                    <div
-                      className="h-full w-full cb-meter-fill"
-                      style={{
-                        backgroundColor: activeGuard.barColor,
-                        transform: `scaleX(${activeGuard.ceilingPct / 100})`
-                      }}
-                    />
-                  </div>
-
-                  <p className="m-0 font-semibold" style={{ fontSize: 'var(--step-small)' }}>
-                    Input parsed: {activeGuard.medicationText}
-                  </p>
-                  <p className="m-0" style={{ fontSize: 'var(--step-small)', opacity: 0.9, maxWidth: '58ch' }}>
-                    {activeGuard.statusBody}
-                  </p>
                 </div>
               </div>
-            </div>
 
-            <div className="lg:col-span-5 cb-reveal" style={{ '--delay': '120ms' } as React.CSSProperties}>
-              <figure className="m-0 cb-motif-frame overflow-hidden">
-                <img
-                  src="/images/home-recovery.jpg"
-                  alt="Patient holding digital recovery schedule tablet next to morning cup of herbal tea"
-                  width={900}
-                  height={1200}
-                  loading="lazy"
-                  className="w-full h-auto block object-cover aspect-[3/4] cb-photo-drift"
-                />
-              </figure>
+              <div className="lg:col-span-5 cb-reveal" style={{ '--delay': '120ms' } as React.CSSProperties}>
+                <figure className="cb-motif-frame overflow-hidden">
+                  <img
+                    src="/images/home-recovery.jpg"
+                    alt="Patient holding digital recovery schedule tablet next to morning cup of herbal tea"
+                    width={900}
+                    height={1200}
+                    loading="lazy"
+                    className="w-full h-auto block object-cover aspect-[4/5] lg:max-h-[560px] cb-photo-drift"
+                  />
+                </figure>
+              </div>
             </div>
           </div>
         </section>
@@ -730,88 +736,88 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             backgroundColor: 'var(--cb-surface)',
             color: 'var(--cb-ink)',
             paddingInline: 'var(--cb-margin)',
-            paddingBlock: 'clamp(4.5rem, 9vw, 8.5rem)'
+            paddingBlock: 'clamp(5rem, 9vw, 8.5rem)'
           }}
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-            <div className="lg:col-span-5 space-y-5 cb-reveal">
-              <figure className="m-0 cb-motif-frame overflow-hidden">
-                <img
-                  src="/images/family-care.jpg"
-                  alt="Reviewing daily tablet organizer and prescription notes at table"
-                  width={1200}
-                  height={900}
-                  loading="lazy"
-                  className="w-full h-auto block object-cover aspect-[4/3] cb-photo-drift"
-                />
-              </figure>
+          <div className="cb-container">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+              <div className="lg:col-span-5 flex flex-col gap-5 cb-reveal">
+                <figure className="cb-motif-frame overflow-hidden">
+                  <img
+                    src="/images/family-care.jpg"
+                    alt="Reviewing daily tablet organizer and prescription notes at table"
+                    width={1200}
+                    height={900}
+                    loading="lazy"
+                    className="w-full h-auto block object-cover aspect-[4/3] cb-photo-drift"
+                  />
+                </figure>
 
-              <h3
-                className="m-0 font-bold"
-                style={{ fontSize: 'var(--step-lead)', lineHeight: 1.15 }}
-              >
-                Cross-check what it treats
-              </h3>
+                <h3
+                  className="font-bold pt-1"
+                  style={{ fontSize: 'var(--step-lead)', lineHeight: 1.2, letterSpacing: '-0.02em' }}
+                >
+                  Cross-check what it treats
+                </h3>
 
-              <p
-                className="m-0"
-                style={{ fontSize: 'var(--step-body)', lineHeight: 1.55, color: 'var(--cb-muted)', maxWidth: '46ch' }}
-              >
-                Every recognized medicine shows the illness it is actually used for alongside your slip. If a scanned drug does not match your diagnosis, CareBridge flags it immediately for verification.
-              </p>
-            </div>
-
-            <div className="lg:col-span-7 space-y-6 cb-reveal" style={{ '--delay': '100ms' } as React.CSSProperties}>
-              <h2
-                className="m-0 font-extrabold"
-                style={{
-                  fontSize: 'var(--step-head)',
-                  lineHeight: 1.0,
-                  letterSpacing: '-0.03em',
-                  color: 'var(--cb-ink)',
-                  maxWidth: '16ch'
-                }}
-              >
-                Built to catch errors
-              </h2>
-
-              <p
-                className="m-0"
-                style={{ fontSize: 'var(--step-body)', lineHeight: 1.55, color: 'var(--cb-muted)', maxWidth: '52ch' }}
-              >
-                Handwritten prescriptions are never treated as blindly accurate. CareBridge combines six verification layers before anything becomes a confirmed routine.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {SAFETY_CHECKS.map((item) => (
-                  <div
-                    key={item.name}
-                    className="p-5 flex flex-col justify-between min-h-[144px]"
-                    style={{ backgroundColor: '#ffffff', color: 'var(--cb-ink)' }}
-                  >
-                    <span className="font-bold block" style={{ fontSize: 'var(--step-small)', lineHeight: 1.25 }}>
-                      {item.name}
-                    </span>
-                    <span
-                      className="pt-4 block"
-                      style={{ fontSize: 'var(--step-small)', color: 'var(--cb-muted)', lineHeight: 1.4 }}
-                    >
-                      {item.detail}
-                    </span>
-                  </div>
-                ))}
+                <p
+                  style={{ fontSize: 'var(--step-body)', lineHeight: 1.62, color: 'var(--cb-muted)', maxWidth: '46ch' }}
+                >
+                  Every recognized medicine shows the illness it is actually used for alongside your slip. If a scanned drug does not match your diagnosis, CareBridge flags it immediately for verification.
+                </p>
               </div>
 
-              <div>
-                <button
-                  type="button"
-                  onClick={onOpenScanner}
-                  className="cb-text-link font-bold bg-transparent p-0 cursor-pointer inline-flex items-center gap-2"
-                  style={{ color: 'var(--cb-ink)', fontSize: 'var(--step-small)' }}
+              <div className="lg:col-span-7 flex flex-col gap-6 cb-reveal" style={{ '--delay': '100ms' } as React.CSSProperties}>
+                <h2
+                  className="font-extrabold"
+                  style={{
+                    fontSize: 'var(--step-head)',
+                    lineHeight: 1.08,
+                    letterSpacing: '-0.025em',
+                    color: 'var(--cb-ink)',
+                    maxWidth: '16ch'
+                  }}
                 >
-                  <span>Open Document Scanner</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                  Built to catch errors
+                </h2>
+
+                <p
+                  style={{ fontSize: 'var(--step-body)', lineHeight: 1.62, color: 'var(--cb-muted)', maxWidth: '52ch' }}
+                >
+                  Handwritten prescriptions are never treated as blindly accurate. CareBridge combines six verification layers before anything becomes a confirmed routine.
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
+                  {SAFETY_CHECKS.map((item) => (
+                    <div
+                      key={item.name}
+                      className="p-6 flex flex-col justify-between gap-4 min-h-[156px]"
+                      style={{ backgroundColor: '#ffffff', color: 'var(--cb-ink)' }}
+                    >
+                      <span className="font-bold block" style={{ fontSize: 'var(--step-small)', lineHeight: 1.3 }}>
+                        {item.name}
+                      </span>
+                      <span
+                        className="block"
+                        style={{ fontSize: 'var(--step-small)', color: 'var(--cb-muted)', lineHeight: 1.5 }}
+                      >
+                        {item.detail}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={onOpenScanner}
+                    className="cb-text-link font-bold bg-transparent p-0 cursor-pointer inline-flex items-center gap-2"
+                    style={{ color: 'var(--cb-ink)', fontSize: 'var(--step-small)' }}
+                  >
+                    <span>Open Document Scanner</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -824,62 +830,63 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             backgroundColor: 'var(--cb-ground)',
             color: 'var(--cb-ink)',
             paddingInline: 'var(--cb-margin)',
-            paddingBlock: 'clamp(4.5rem, 9vw, 8.5rem)'
+            paddingBlock: 'clamp(5rem, 9vw, 8.5rem)'
           }}
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-            <div className="lg:col-span-4 lg:sticky lg:top-10 space-y-3 cb-reveal">
-              <h2
-                className="m-0 font-extrabold"
-                style={{
-                  fontSize: 'var(--step-head)',
-                  lineHeight: 1.02,
-                  letterSpacing: '-0.03em',
-                  maxWidth: '14ch'
-                }}
-              >
-                Common questions
-              </h2>
-              <p
-                className="m-0"
-                style={{ fontSize: 'var(--step-body)', lineHeight: 1.5, color: 'var(--cb-muted)', maxWidth: '34ch' }}
-              >
-                Direct answers covering human verification, pharmacy differences, and offline clinical fail-safes.
-              </p>
-            </div>
-
-            <div className="lg:col-span-8 space-y-2.5">
-              {FAQ_ITEMS.map((item, idx) => (
-                <details
-                  key={idx}
-                  name="carebridge-faq"
-                  className="group cb-reveal"
-                  style={{ '--delay': `${idx * 45}ms` } as React.CSSProperties}
+          <div className="cb-container">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+              <div className="lg:col-span-4 lg:sticky lg:top-10 flex flex-col gap-4 cb-reveal">
+                <h2
+                  className="font-extrabold"
+                  style={{
+                    fontSize: 'var(--step-head)',
+                    lineHeight: 1.08,
+                    letterSpacing: '-0.025em',
+                    maxWidth: '14ch'
+                  }}
                 >
-                  <summary
-                    className="list-none cursor-pointer p-6 flex items-center justify-between gap-4 font-bold select-none bg-[#e6eee9] text-[#0d1f18] group-open:bg-[#0c2920] group-open:text-[#f4f7f5]"
-                    style={{
-                      fontSize: 'var(--step-body)',
-                      lineHeight: 1.3,
-                      transition: 'background-color 220ms ease, color 220ms ease'
-                    }}
+                  Common questions
+                </h2>
+                <p
+                  style={{ fontSize: 'var(--step-body)', lineHeight: 1.6, color: 'var(--cb-muted)', maxWidth: '34ch' }}
+                >
+                  Direct answers covering human verification, pharmacy differences, and offline clinical fail-safes.
+                </p>
+              </div>
+
+              <div className="lg:col-span-8 flex flex-col gap-3">
+                {FAQ_ITEMS.map((item, idx) => (
+                  <details
+                    key={idx}
+                    name="carebridge-faq"
+                    className="group cb-reveal"
+                    style={{ '--delay': `${idx * 45}ms` } as React.CSSProperties}
                   >
-                    <span>{item.q}</span>
-                    <span className="shrink-0">
-                      <Plus className="w-5 h-5 group-open:hidden" />
-                      <Minus className="w-5 h-5 hidden group-open:block" />
-                    </span>
-                  </summary>
-                  <div
-                    className="px-6 pb-6 pt-1 bg-[#0c2920] text-[#dcebe4]"
-                    style={{ fontSize: 'var(--step-body)', lineHeight: 1.6 }}
-                  >
-                    <p className="m-0" style={{ maxWidth: '58ch' }}>
-                      {item.a}
-                    </p>
-                  </div>
-                </details>
-              ))}
+                    <summary
+                      className="list-none cursor-pointer p-6 sm:p-7 flex items-center justify-between gap-4 font-bold select-none bg-[#e6eee9] text-[#0d1f18] group-open:bg-[#0c2920] group-open:text-[#f4f7f5]"
+                      style={{
+                        fontSize: 'var(--step-body)',
+                        lineHeight: 1.38,
+                        transition: 'background-color 220ms ease, color 220ms ease'
+                      }}
+                    >
+                      <span>{item.q}</span>
+                      <span className="shrink-0">
+                        <Plus className="w-5 h-5 group-open:hidden" />
+                        <Minus className="w-5 h-5 hidden group-open:block" />
+                      </span>
+                    </summary>
+                    <div
+                      className="px-6 sm:px-7 pb-7 pt-1 bg-[#0c2920] text-[#dcebe4]"
+                      style={{ fontSize: 'var(--step-body)', lineHeight: 1.65 }}
+                    >
+                      <p style={{ maxWidth: '58ch' }}>
+                        {item.a}
+                      </p>
+                    </div>
+                  </details>
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -891,79 +898,81 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             backgroundColor: 'var(--cb-forest)',
             color: '#f4f7f5',
             paddingInline: 'var(--cb-margin)',
-            paddingBlock: 'clamp(4.5rem, 10vw, 8.5rem)'
+            paddingBlock: 'clamp(5rem, 10vw, 8.5rem)'
           }}
         >
-          <form onSubmit={handleSentenceSubmit} className="space-y-8 max-w-6xl cb-reveal">
-            <h2
-              className="m-0 font-extrabold"
-              style={{
-                fontSize: 'var(--step-head)',
-                lineHeight: 0.98,
-                letterSpacing: '-0.03em',
-                color: '#ffffff',
-                maxWidth: '14ch'
-              }}
-            >
-              Start a care plan
-            </h2>
-
-            <div
-              className="flex flex-wrap items-baseline gap-x-4 gap-y-3 font-extrabold"
-              style={{
-                fontSize: 'var(--step-lead)',
-                lineHeight: 1.15,
-                letterSpacing: '-0.025em',
-                color: '#d4e6dd'
-              }}
-            >
-              <span>Prepare a recovery plan for</span>
-              <input
-                type="text"
-                aria-label="Patient name"
-                value={ctaPatientName}
-                onChange={(e) => setCtaPatientName(e.target.value)}
-                placeholder="Arjun"
-                className="font-extrabold px-4 py-1 border-0"
+          <div className="cb-container">
+            <form onSubmit={handleSentenceSubmit} className="flex flex-col gap-8 max-w-5xl cb-reveal">
+              <h2
+                className="font-extrabold"
                 style={{
-                  backgroundColor: 'var(--cb-forest-mid)',
-                  color: 'var(--cb-accent-bright)',
-                  width: '6.5em',
-                  maxWidth: '100%',
-                  fontSize: 'inherit',
-                  lineHeight: 1.1
-                }}
-              />
-              <button
-                type="submit"
-                className="tactile-btn cb-motif-btn font-extrabold px-6 py-1.5 border-0 cursor-pointer inline-flex items-center gap-2"
-                style={{
-                  backgroundColor: 'var(--cb-accent-bright)',
-                  color: 'var(--cb-forest-deep)',
-                  fontSize: 'inherit',
-                  lineHeight: 1.1
+                  fontSize: 'var(--step-head)',
+                  lineHeight: 1.06,
+                  letterSpacing: '-0.025em',
+                  color: '#ffffff',
+                  maxWidth: '14ch'
                 }}
               >
-                <span>Open Portal</span>
-              </button>
-            </div>
+                Start a care plan
+              </h2>
 
-            <div className="flex flex-wrap items-center gap-6">
-              <p className="m-0" style={{ fontSize: 'var(--step-body)', color: '#cde2d8', maxWidth: '52ch' }}>
-                Enters the Split-Horizon recovery portal with a sample clinic prescription preloaded. Ready to scan your own slip?
-              </p>
-
-              <button
-                type="button"
-                onClick={onOpenScanner}
-                className="cb-text-link font-bold bg-transparent p-0 cursor-pointer inline-flex items-center gap-1.5"
-                style={{ color: '#6ee7b7', fontSize: 'var(--step-small)' }}
+              <div
+                className="flex flex-wrap items-baseline gap-x-4 gap-y-4 font-extrabold"
+                style={{
+                  fontSize: 'var(--step-lead)',
+                  lineHeight: 1.25,
+                  letterSpacing: '-0.02em',
+                  color: '#d4e6dd'
+                }}
               >
-                <span>Open Document Scanner</span>
-                <Check className="w-4 h-4" />
-              </button>
-            </div>
-          </form>
+                <span>Prepare a recovery plan for</span>
+                <input
+                  type="text"
+                  aria-label="Patient name"
+                  value={ctaPatientName}
+                  onChange={(e) => setCtaPatientName(e.target.value)}
+                  placeholder="Arjun"
+                  className="font-extrabold px-4 py-1.5 border-0"
+                  style={{
+                    backgroundColor: 'var(--cb-forest-mid)',
+                    color: 'var(--cb-accent-bright)',
+                    width: '6.5em',
+                    maxWidth: '100%',
+                    fontSize: 'inherit',
+                    lineHeight: 1.15
+                  }}
+                />
+                <button
+                  type="submit"
+                  className="tactile-btn cb-motif-btn font-extrabold px-6 py-2 border-0 cursor-pointer inline-flex items-center gap-2"
+                  style={{
+                    backgroundColor: 'var(--cb-accent-bright)',
+                    color: 'var(--cb-forest-deep)',
+                    fontSize: 'inherit',
+                    lineHeight: 1.15
+                  }}
+                >
+                  <span>Open Portal</span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <p style={{ fontSize: 'var(--step-body)', lineHeight: 1.6, color: '#cde2d8', maxWidth: '52ch' }}>
+                  Enters the Split-Horizon recovery portal with a sample clinic prescription preloaded. Ready to scan your own slip?
+                </p>
+
+                <button
+                  type="button"
+                  onClick={onOpenScanner}
+                  className="cb-text-link font-bold bg-transparent p-0 cursor-pointer inline-flex items-center gap-1.5"
+                  style={{ color: '#6ee7b7', fontSize: 'var(--step-small)' }}
+                >
+                  <span>Open Document Scanner</span>
+                  <Check className="w-4 h-4" />
+                </button>
+              </div>
+            </form>
+          </div>
         </section>
       </main>
 
@@ -973,44 +982,45 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           backgroundColor: 'var(--cb-forest-deep)',
           color: '#cde2d8',
           paddingInline: 'var(--cb-margin)',
-          paddingTop: '3.5rem',
-          paddingBottom: '2.5rem'
+          paddingTop: '4rem',
+          paddingBottom: '3rem'
         }}
       >
-        <div className="space-y-12">
-          {/* Oversized Constructed Brand Name — passes >= 4.5:1 contrast while framing the footer */}
+        <div className="cb-container flex flex-col gap-12">
+          {/* Oversized Constructed Brand Name — balanced inside margins, zero clipping */}
           <div className="w-full overflow-hidden">
             <span
-              className="block font-extrabold select-none leading-none"
+              className="block font-extrabold select-none"
               style={{
                 fontSize: 'var(--step-wordmark)',
-                letterSpacing: '-0.045em',
+                letterSpacing: '-0.04em',
                 color: '#52937c',
-                lineHeight: 0.85
+                lineHeight: 0.96,
+                paddingBottom: '0.08em'
               }}
             >
               CareBridge
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end pt-4">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-end pt-2">
             <div className="md:col-span-5 flex items-center gap-4">
               <BrandLogo variant="dark" size="lg" showWordmark={false} knockoutColor="#071913" />
-              <div className="space-y-1">
-                <p className="m-0 font-semibold" style={{ fontSize: 'var(--step-small)', color: '#f4f7f5' }}>
-                  Post-Discharge Prescription Validation &amp; Home Recovery
+              <div className="flex flex-col gap-1">
+                <p className="font-semibold" style={{ fontSize: 'var(--step-small)', lineHeight: 1.4, color: '#f4f7f5' }}>
+                  CareBridge
                 </p>
-                <p className="m-0" style={{ fontSize: 'var(--step-small)', color: '#a8c6b8' }}>
-                  &copy; {new Date().getFullYear()} CareBridge &mdash; Post-Discharge Validation &amp; Home Recovery
+                <p style={{ fontSize: 'var(--step-small)', lineHeight: 1.45, color: '#a8c6b8' }}>
+                  &copy; {new Date().getFullYear()} Post-Discharge Validation &amp; Home Recovery
                 </p>
               </div>
             </div>
 
-            <div className="md:col-span-4 space-y-1" style={{ fontSize: 'var(--step-small)', color: '#a8c6b8' }}>
-              <p className="m-0">
+            <div className="md:col-span-4 flex flex-col gap-1.5" style={{ fontSize: 'var(--step-small)', lineHeight: 1.5, color: '#a8c6b8' }}>
+              <p>
                 Cross-checks medications against Indian and OpenFDA references.
               </p>
-              <p className="m-0">
+              <p>
                 For informational guidance; confirm dosage changes with your clinician.
               </p>
             </div>

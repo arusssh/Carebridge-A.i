@@ -65,7 +65,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
         className="lg:col-span-5 flex flex-col justify-between p-8 sm:p-12 lg:p-14"
         style={{ backgroundColor: 'var(--cb-forest)', color: '#f4f7f5' }}
       >
-        <div className="space-y-8">
+        <div className="flex flex-col gap-8">
           <div className="flex items-center justify-between gap-4">
             <BrandLogo variant="dark" size="md" knockoutColor="#0c2920" />
             {onBackToLanding && (
@@ -81,35 +81,35 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
             )}
           </div>
 
-          <div className="space-y-4 pt-4 lg:pt-12">
+          <div className="flex flex-col gap-5 pt-4 lg:pt-12">
             <h1
-              className="m-0 font-extrabold"
+              className="font-extrabold"
               style={{
-                fontSize: 'clamp(2rem, 3.2vw, 3rem)',
-                lineHeight: 1.04,
-                letterSpacing: '-0.03em',
+                fontSize: 'clamp(2.1rem, 3.2vw, 3rem)',
+                lineHeight: 1.08,
+                letterSpacing: '-0.025em',
                 color: '#ffffff',
                 maxWidth: '14ch'
               }}
             >
               CareBridge Clinical Access
             </h1>
-            <p className="m-0 text-base leading-relaxed" style={{ color: '#cde2d8', maxWidth: '38ch' }}>
+            <p className="text-base" style={{ color: '#cde2d8', maxWidth: '38ch', lineHeight: 1.62 }}>
               Sign in as a patient or clinician to review decoded prescriptions, audit daily drug ceilings, and track home recovery.
             </p>
           </div>
         </div>
 
-        <div className="hidden lg:grid grid-cols-1 gap-3 pt-12">
-          <div className="p-4" style={{ backgroundColor: 'var(--cb-forest-mid)' }}>
-            <p className="m-0 text-sm font-bold text-white">Indian Pharmacopoeia Grounding Guard</p>
-            <p className="m-0 text-sm mt-1" style={{ color: '#cde2d8' }}>
+        <div className="hidden lg:grid grid-cols-1 gap-3.5 pt-12">
+          <div className="p-5 flex flex-col gap-1.5" style={{ backgroundColor: 'var(--cb-forest-mid)' }}>
+            <p className="text-sm font-bold text-white" style={{ lineHeight: 1.35 }}>Indian Pharmacopoeia Grounding Guard</p>
+            <p className="text-sm" style={{ color: '#cde2d8', lineHeight: 1.55 }}>
               Cumulative dosing checked against safe daily limits before confirmation.
             </p>
           </div>
-          <div className="p-4" style={{ backgroundColor: 'var(--cb-forest-mid)' }}>
-            <p className="m-0 text-sm font-bold text-white">Source Provenance Always Visible</p>
-            <p className="m-0 text-sm mt-1" style={{ color: '#cde2d8' }}>
+          <div className="p-5 flex flex-col gap-1.5" style={{ backgroundColor: 'var(--cb-forest-mid)' }}>
+            <p className="text-sm font-bold text-white" style={{ lineHeight: 1.35 }}>Source Provenance Always Visible</p>
+            <p className="text-sm" style={{ color: '#cde2d8', lineHeight: 1.55 }}>
               Every extracted medicine stays pinned beside the original prescription snippet.
             </p>
           </div>

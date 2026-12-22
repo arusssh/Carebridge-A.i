@@ -19,37 +19,38 @@ colors:
 typography:
   display:
     fontFamily: "Schibsted Grotesk, sans-serif"
-    fontSize: "clamp(2.5rem, 1.4rem + 5.1vw, 5.5rem)"
+    fontSize: "clamp(2.55rem, 1.65rem + 4.1vw, 4.9rem)"
     fontWeight: 800
-    lineHeight: 0.94
-    letterSpacing: "-0.035em"
+    lineHeight: 1.04
+    letterSpacing: "-0.03em"
   head:
     fontFamily: "Schibsted Grotesk, sans-serif"
-    fontSize: "clamp(2.125rem, 1.4rem + 2.8vw, 3.75rem)"
+    fontSize: "clamp(2.125rem, 1.5rem + 2.3vw, 3.45rem)"
     fontWeight: 800
-    lineHeight: 1.0
-    letterSpacing: "-0.03em"
-  lead:
-    fontFamily: "Schibsted Grotesk, sans-serif"
-    fontSize: "clamp(1.375rem, 1.1rem + 1.15vw, 2rem)"
-    fontWeight: 700
     lineHeight: 1.08
     letterSpacing: "-0.025em"
+  lead:
+    fontFamily: "Schibsted Grotesk, sans-serif"
+    fontSize: "clamp(1.375rem, 1.12rem + 1vw, 1.875rem)"
+    fontWeight: 700
+    lineHeight: 1.18
+    letterSpacing: "-0.02em"
   body:
     fontFamily: "Schibsted Grotesk, sans-serif"
-    fontSize: "clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem)"
+    fontSize: "clamp(1.0625rem, 1rem + 0.2vw, 1.15rem)"
     fontWeight: 400
-    lineHeight: 1.55
+    lineHeight: 1.62
     letterSpacing: "normal"
   small:
     fontFamily: "Schibsted Grotesk, sans-serif"
-    fontSize: "1rem"
+    fontSize: "0.96875rem"
     fontWeight: 600
-    lineHeight: 1.4
+    lineHeight: 1.5
     letterSpacing: "normal"
 spacing:
-  margin: "clamp(1rem, 2.4vw, 2.25rem)"
-  gutter: "clamp(0.75rem, 1.5vw, 1.5rem)"
+  margin: "clamp(1.25rem, 4vw, 4rem)"
+  gutter: "clamp(1rem, 2vw, 1.75rem)"
+  container: "1380px"
 rounded:
   none: "0px"
 components:
@@ -89,21 +90,22 @@ The palette pairs clinical authority (deep forest greens `#0c2920`, `#184235`, `
 
 All prose, headings, controls, and numerical figures use `Schibsted Grotesk` with tight display tracking (`-0.035em` on hero headlines, `-0.025em` to `-0.03em` on section heads) and `tabular-nums` enabled for milligram ceilings and F1 scores.
 
-- **Display (`--step-display`):** `88px` desktop (`42px` mobile), bold/extrabold, `0.94` leading, max 2 lines.
-- **Section Heading (`--step-head`):** `60px` desktop, `1.0` leading.
-- **Lead / Folder Title / Data Readout (`--step-lead`):** `32px` desktop, `1.08` leading.
-- **Body (`--step-body`):** `19px` desktop (`17px` mobile), `1.55` leading, measure capped at `46ch–58ch`.
-- **Small UI / Navigation / Tiles (`--step-small`):** `16px` across viewports for crisp legibility on medical data.
+- **Display (`--step-display`):** `78px` desktop (`41px` mobile), bold/extrabold, `1.04` leading, max 2 lines.
+- **Section Heading (`--step-head`):** `55px` desktop, `1.08` leading.
+- **Lead / Folder Title / Data Readout (`--step-lead`):** `30px` desktop, `1.18` leading.
+- **Body (`--step-body`):** `18.4px` desktop (`17px` mobile), `1.62` leading, measure capped at `46ch–58ch`.
+- **Small UI / Navigation / Tiles (`--step-small`):** `15.5px` across viewports, `1.5` leading for crisp legibility on medical data.
+- **Spacing rule:** Use `flex flex-col gap-*` rather than combining `space-y-*` with `m-0` (Tailwind v4 `.m-0` overrides `.space-y-*` margins).
 
 ## Layout
 
-Full-bleed alternating tonal bands separate narrative chapters with equal outer horizontal gutters (`--cb-margin: clamp(1rem, 2.4vw, 2.25rem)`) aligned cleanly from header through footer:
+Full-bleed alternating tonal bands separate narrative chapters with equal outer horizontal gutters (`--cb-margin: clamp(1.25rem, 4vw, 4rem)`) and a `1380px` centered `.cb-container` aligned cleanly from header through footer:
 
-1. **Header & Hero Folder Stack:** Deep forest header paired with an asymmetric 12-column headline/intro and a 5-tab medical record folder stack (`Clinic Scan`, `Dosage Audit`, `Home Routine`, `Red Flags`, `Care Circle`).
+1. **Header & Hero Folder Stack:** Deep forest header paired with an asymmetric 12-column headline/intro and a 4-tab medical record folder stack (`Clinic Scan`, `Dosage Audit`, `Home Routine`, `Red Flags`).
 2. **Method Band (`#method`):** Proportional three-segment clinical timeline (`4 seconds` / `2 seconds` / `30 days at home`) followed by the printed foil strip cross-check narrative.
 3. **Interactive Dosage Guard (`#guard`):** Asymmetric 7/5 layout featuring a live Paracetamol ceiling simulator (`data-ui="dosage-guard-simulator"`) and vertical recovery photography.
-4. **Family Visibility & Evaluation Benchmarks (`#evidence`):** Left-hand caregiver documentary photograph paired with the `98.1% F1 Score` benchmark bento across five clinical vignettes.
-5. **FAQ Accordion (`#faq`) & Launch Banner (`#launch`):** Sticky left question header with `<details name="carebridge-faq">` tiles, leading into an inline patient-name portal launcher and monumental footer wordmark.
+4. **Safety & Illness Cross-Check (`#safety`):** Left-hand recovery documentary photograph paired with six verification layer tiles covering Indian & Generic references, live OpenFDA lookup, illness cross-check, unit guard, non-medical rejection, and strip editing.
+5. **FAQ Accordion (`#faq`) & Launch Banner (`#launch`):** Sticky left question header with `<details name="carebridge-faq">` tiles, leading into an inline patient-name portal launcher and balanced footer wordmark.
 
 ## Elevation & Depth
 

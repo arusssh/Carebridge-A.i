@@ -81,7 +81,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       </svg>
 
       {showWordmark && (
-        <span className="flex flex-col leading-none">
+        <span className="flex flex-col leading-tight">
           <span
             className="font-extrabold tracking-tight"
             style={{
