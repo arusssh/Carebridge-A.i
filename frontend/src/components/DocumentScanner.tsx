@@ -8,10 +8,9 @@ import {
   FileCheck,
   Eye,
   Stethoscope,
-  KeyRound,
   FileWarning
 } from 'lucide-react';
-import { uploadDocument, fetchGeminiConfig, saveGeminiConfig, ApiError, IngestResponse } from '../api/client';
+import { uploadDocument, ingestDocument, fetchGeminiConfig, ApiError, IngestResponse } from '../api/client';
 import { generateResilientCarePlan, createSampleClinicSlip } from '../api/resilientEngine';
 
 interface DocumentScannerProps {
@@ -26,44 +25,21 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [processingStep, setProcessingStep] = useState<string>('');
+  const [ocrProgress, setOcrProgress] = useState<number>(0);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isSampleSlip, setIsSampleSlip] = useState<boolean>(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [errorType, setErrorType] = useState<'invalid' | 'key_missing' | 'error' | null>(null);
+  const [errorType, setErrorType] = useState<'invalid' | 'error' | null>(null);
+  const [serverHasVision, setServerHasVision] = useState<boolean>(false);
 
-  const [serverHasKey, setServerHasKey] = useState<boolean>(false);
-  const [localApiKey, setLocalApiKey] = useState<string>(() => {
-    try {
-      return localStorage.getItem('carebridge_gemini_api_key') || '';
-    } catch {
-      return '';
-    }
-  });
-  const [keyDraft, setKeyDraft] = useState<string>('');
-  const [showKeyPanel, setShowKeyPanel] = useState<boolean>(false);
-  const [keyStatusMsg, setKeyStatusMsg] = useState<string | null>(null);
-
-  const selectedModel = 'gemini-2.5-flash';
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const timersRef = useRef<number[]>([]);
-
-  const hasVisionKey = serverHasKey || Boolean(localApiKey.trim());
 
   useEffect(() => {
     fetchGeminiConfig()
-      .then((cfg) => setServerHasKey(Boolean(cfg.has_key)))
-      .catch(() => {});
-
-    return () => {
-      timersRef.current.forEach((t) => window.clearTimeout(t));
-    };
+      .then((cfg) => setServerHasVision(Boolean(cfg.has_key)))
+      .catch(() => setServerHasVision(false));
   }, []);
-
-  const clearTimers = () => {
-    timersRef.current.forEach((t) => window.clearTimeout(t));
-    timersRef.current = [];
-  };
 
   const resetError = () => {
     setErrorMsg(null);
@@ -96,77 +72,94 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
     }
   };
 
-  const handleSaveKey = async () => {
-    const trimmed = keyDraft.trim();
-    try {
-      localStorage.setItem('carebridge_gemini_api_key', trimmed);
-    } catch {}
-    setLocalApiKey(trimmed);
-    setKeyStatusMsg(null);
-    if (trimmed) {
-      await saveGeminiConfig(trimmed).catch(() => {});
-      setKeyStatusMsg('API key saved for real-time scanning.');
-      setShowKeyPanel(false);
-      if (errorType === 'key_missing') {
-        resetError();
+  const runBrowserOcr = async (file: File): Promise<string> => {
+    setProcessingStep('Loading image text reader...');
+    setOcrProgress(10);
+
+    const { createWorker } = await import('tesseract.js');
+    const worker = await createWorker('eng', 1, {
+      logger: (msg) => {
+        if (msg.status === 'recognizing text' && typeof msg.progress === 'number') {
+          const pct = Math.max(15, Math.min(95, Math.round(15 + msg.progress * 80)));
+          setOcrProgress(pct);
+          setProcessingStep(`Reading text from document (${Math.round(msg.progress * 100)}%)...`);
+        }
       }
-    } else {
-      try {
-        localStorage.removeItem('carebridge_gemini_api_key');
-      } catch {}
-      await saveGeminiConfig('').catch(() => {});
-      setKeyStatusMsg('API key cleared.');
+    });
+
+    try {
+      const result = await worker.recognize(file);
+      return (result?.data?.text || '').trim();
+    } finally {
+      await worker.terminate();
     }
   };
 
   const handleProcessScan = async () => {
     if (!selectedFile) {
       setErrorType('error');
-      setErrorMsg('Please select or drop a prescription image or discharge PDF first.');
+      setErrorMsg('Please select a prescription image, discharge PDF, or clinical text file first.');
       return;
     }
 
     setIsProcessing(true);
+    setOcrProgress(12);
     resetError();
-    setProcessingStep('Validating document type & reading text in real time...');
-
-    timersRef.current = [
-      window.setTimeout(() => {
-        setProcessingStep('Verifying clinical prescription markers...');
-      }, 1200),
-      window.setTimeout(() => {
-        setProcessingStep('Extracting medications, dosages, and care schedule...');
-      }, 2400)
-    ];
 
     try {
-      const activeKey = localApiKey.trim() || undefined;
-      const res = await uploadDocument(selectedFile, patientName, activeKey, selectedModel);
-      clearTimers();
-      onScanComplete(res, previewUrl || undefined);
-    } catch (err: any) {
-      clearTimers();
-      // Only the explicit sample slip button may load sample output when server has no OCR key
-      if (isSampleSlip && err instanceof ApiError && err.status === 503) {
-        const sampleRes = generateResilientCarePlan(selectedFile, patientName, selectedModel);
+      // Explicit sample slip button previews the workflow directly
+      if (isSampleSlip) {
+        setProcessingStep('Loading sample prescription care plan...');
+        const sampleRes = generateResilientCarePlan(selectedFile, patientName, 'gemini-2.5-flash');
         onScanComplete(sampleRes, previewUrl || undefined);
         return;
       }
 
-      if (err instanceof ApiError && err.isInvalidDocument) {
-        setErrorType('invalid');
-        setErrorMsg(err.message);
-      } else if (err instanceof ApiError && err.status === 503) {
-        setErrorType('key_missing');
-        setErrorMsg(err.message);
-        setShowKeyPanel(true);
-      } else {
-        setErrorType('error');
-        setErrorMsg(err?.message || 'Unable to scan this document. Please try again.');
+      const isImage = selectedFile.type.startsWith('image/');
+
+      // Images without server-side Vision run real-time browser OCR (no API key required)
+      if (isImage && !serverHasVision) {
+        const extractedText = await runBrowserOcr(selectedFile);
+        if (extractedText.length < 12) {
+          throw new ApiError(
+            'Invalid document: no readable medical text was found in this image. Please upload a clear, well-lit photo of a prescription or discharge summary.',
+            422
+          );
+        }
+
+        setOcrProgress(96);
+        setProcessingStep('Validating document & extracting care plan...');
+        const res = await ingestDocument({
+          raw_text: extractedText,
+          patient_name: patientName
+        });
+        setOcrProgress(100);
+        onScanComplete(res, previewUrl || undefined);
+        return;
       }
+
+      // PDFs, TXT files, or images when server Vision is active
+      setProcessingStep('Validating document & extracting text in real time...');
+      setOcrProgress(55);
+      const res = await uploadDocument(selectedFile, patientName);
+      setOcrProgress(100);
+      onScanComplete(res, previewUrl || undefined);
+    } catch (err: any) {
+      const message = err?.message || 'Unable to scan this document. Please try again.';
+      const isInvalid =
+        (err instanceof ApiError && err.isInvalidDocument) ||
+        message.toLowerCase().startsWith('invalid document');
+
+      setErrorType(isInvalid ? 'invalid' : 'error');
+      setErrorMsg(
+        isInvalid
+          ? message
+          : 'Could not read text from this document. Please upload a clearer photo, a text-based PDF, or paste the text in Manual Intake.'
+      );
     } finally {
       setIsProcessing(false);
       setProcessingStep('');
+      setOcrProgress(0);
     }
   };
 
@@ -178,121 +171,76 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
     resetError();
   };
 
+  const resetSelection = () => {
+    resetError();
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    setIsSampleSlip(false);
+    fileInputRef.current?.click();
+  };
+
   return (
     <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 space-y-6">
       {/* Header */}
-      <div className="border-b pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3" style={{ borderColor: 'var(--border-subtle)' }}>
+      <div
+        className="border-b pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3"
+        style={{ borderColor: 'var(--border-subtle)' }}
+      >
         <div className="space-y-1.5">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight" style={{ color: 'var(--cb-ink)' }}>
+          <h1
+            className="text-2xl sm:text-3xl font-extrabold tracking-tight"
+            style={{ color: 'var(--cb-ink)' }}
+          >
             Document &amp; Prescription Scanner
           </h1>
           <p className="text-sm leading-relaxed max-w-2xl" style={{ color: 'var(--cb-muted)' }}>
-            Upload hospital discharge summaries, clinical PDFs, or prescription photos. Non-medical files are automatically rejected, and valid documents are parsed in real time.
+            Upload hospital discharge summaries, clinical PDFs, or prescription photos. Every file is verified before extracting medications and care tasks.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setKeyDraft(localApiKey);
-            setShowKeyPanel((v) => !v);
-          }}
-          className={`${hasVisionKey ? 'cb-badge-ok' : 'cb-badge-warn'} inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold shrink-0 self-start sm:self-auto cursor-pointer border-0`}
-        >
-          {hasVisionKey ? <CheckCircle className="w-3.5 h-3.5" /> : <KeyRound className="w-3.5 h-3.5" />}
-          <span>{hasVisionKey ? 'Real-Time OCR Ready' : 'Photo OCR Needs Key'}</span>
-        </button>
+        <span className="cb-badge-ok inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold shrink-0 self-start sm:self-auto">
+          <CheckCircle className="w-3.5 h-3.5" />
+          <span>OCR Ready</span>
+        </span>
       </div>
 
-      {/* Optional Gemini Vision API Key Configuration */}
-      {showKeyPanel && (
-        <div className="cb-panel-muted p-4 space-y-3 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-bold flex items-center gap-1.5" style={{ color: 'var(--cb-ink)' }}>
-              <KeyRound className="w-4 h-4" style={{ color: 'var(--cb-accent-text)' }} />
-              <span>Gemini Vision API Key (for real-time photo scanning)</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowKeyPanel(false)}
-              className="cb-text-link font-semibold cursor-pointer bg-transparent border-0 p-0"
-              style={{ color: 'var(--cb-muted)' }}
-            >
-              Hide
-            </button>
-          </div>
-          <p style={{ color: 'var(--cb-muted)' }}>
-            Text PDFs and TXT records work immediately. To scan camera photos of handwritten prescriptions and reject non-medical photos in real time, enter a Gemini API key (stored locally in your browser).
-          </p>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="password"
-              value={keyDraft}
-              onChange={(e) => setKeyDraft(e.target.value)}
-              placeholder="Paste Gemini API key (AIza...)"
-              className="cb-input flex-1 px-3 py-2 text-xs font-mono"
-            />
-            <button
-              type="button"
-              onClick={handleSaveKey}
-              className="cb-btn-accent px-4 py-2 text-xs font-bold cursor-pointer whitespace-nowrap"
-            >
-              Save Key
-            </button>
-          </div>
-          {keyStatusMsg && (
-            <p className="font-semibold" style={{ color: 'var(--cb-accent-text)' }}>
-              {keyStatusMsg}
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* Error / Invalid Document Banner */}
+      {/* Invalid Document / Scan Error Alert */}
       {errorMsg && (
         <div
           role="alert"
-          className="cb-panel p-4 flex items-start gap-3 text-xs"
+          className="p-4 sm:p-5 flex items-start gap-3 text-sm"
           style={{
-            borderColor: errorType === 'invalid' ? '#b91c1c' : '#b45309',
-            backgroundColor: errorType === 'invalid' ? '#fef2f2' : '#fffbeb',
-            color: errorType === 'invalid' ? '#7f1d1d' : '#78350f'
+            backgroundColor: '#fef2f2',
+            border: '1px solid #dc2626',
+            color: '#7f1d1d'
           }}
         >
           {errorType === 'invalid' ? (
             <FileWarning className="w-5 h-5 shrink-0 mt-0.5" style={{ color: '#b91c1c' }} />
           ) : (
-            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" style={{ color: '#b45309' }} />
+            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" style={{ color: '#b91c1c' }} />
           )}
-          <div className="space-y-2 flex-1">
-            <p className="font-extrabold text-sm">
-              {errorType === 'invalid'
-                ? 'Invalid Document — Not a Medical Prescription'
-                : errorType === 'key_missing'
-                  ? 'Real-Time Photo OCR Not Configured'
-                  : 'Document Scan Failed'}
-            </p>
-            <p className="leading-relaxed font-medium">{errorMsg}</p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  resetError();
-                  setSelectedFile(null);
-                  setPreviewUrl(null);
-                  setIsSampleSlip(false);
-                  fileInputRef.current?.click();
-                }}
-                className="cb-btn-secondary px-3 py-1.5 text-xs font-bold cursor-pointer"
-              >
-                Upload Another Document
-              </button>
+          <div className="space-y-2.5 flex-1">
+            <div className="space-y-1">
+              <p className="font-extrabold text-sm" style={{ color: '#7f1d1d' }}>
+                {errorType === 'invalid' ? 'Invalid Document' : 'Unable to Scan Document'}
+              </p>
+              <p className="text-xs leading-relaxed" style={{ color: '#7f1d1d' }}>
+                {errorMsg}
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={resetSelection}
+              className="cb-btn-secondary px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+            >
+              Choose Another File
+            </button>
           </div>
         </div>
       )}
 
-      {/* Upload Dropzone */}
+      {/* Upload Dropzone Card */}
       <div className="cb-panel p-6 sm:p-8 space-y-6">
         <div
           onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
@@ -330,7 +278,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
               Drag and drop discharge PDF, prescription photo, or clinical note
             </p>
             <p className="text-xs mt-1" style={{ color: 'var(--cb-muted)' }}>
-              Supports PDF, PNG, JPG, WEBP, or TXT up to 25 MB &bull; Validates document type before extraction
+              Supports PDF, PNG, JPG, WEBP, or TXT up to 25 MB &bull; Automatic non-medical document rejection
             </p>
           </div>
 
@@ -339,9 +287,12 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
           </span>
         </div>
 
-        {/* Quick Sample Action */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t text-xs" style={{ borderColor: 'var(--border-subtle)', color: 'var(--cb-muted)' }}>
-          <span>Need a sample prescription to preview the workflow?</span>
+        {/* Sample Prescription Link */}
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t text-xs"
+          style={{ borderColor: 'var(--border-subtle)', color: 'var(--cb-muted)' }}
+        >
+          <span>Want to preview the full care plan workflow first?</span>
           <button
             type="button"
             onClick={loadSamplePrescription}
@@ -353,15 +304,15 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
           </button>
         </div>
 
-        {/* Selected File Card */}
+        {/* Selected File Action Row */}
         {selectedFile && (
           <div className="cb-panel-muted p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2" style={{ backgroundColor: '#ffffff', color: 'var(--cb-accent-text)' }}>
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="p-2 shrink-0" style={{ backgroundColor: '#ffffff', color: 'var(--cb-accent-text)' }}>
                 <FileCheck className="w-5 h-5" />
               </div>
-              <div>
-                <p className="text-xs font-bold" style={{ color: 'var(--cb-ink)' }}>
+              <div className="min-w-0">
+                <p className="text-xs font-bold truncate" style={{ color: 'var(--cb-ink)' }}>
                   {selectedFile.name}
                   {isSampleSlip && (
                     <span className="ml-2 font-semibold" style={{ color: 'var(--cb-accent-text)' }}>
@@ -379,7 +330,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
               type="button"
               onClick={handleProcessScan}
               disabled={isProcessing}
-              className="cb-btn-accent tactile-btn inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-extrabold disabled:opacity-50 cursor-pointer"
+              className="cb-btn-accent tactile-btn inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-extrabold disabled:opacity-50 cursor-pointer shrink-0"
             >
               {isProcessing ? (
                 <>
@@ -396,18 +347,24 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
           </div>
         )}
 
-        {/* Live Processing Indicator */}
+        {/* Live OCR Progress */}
         {isProcessing && (
-          <div className="p-4 space-y-2" style={{ backgroundColor: 'var(--cb-teal-tint)', color: 'var(--cb-ink)' }}>
+          <div
+            className="p-4 space-y-2"
+            style={{ backgroundColor: 'var(--cb-teal-tint)', color: 'var(--cb-ink)' }}
+          >
             <div className="flex items-center justify-between gap-2 text-xs font-bold">
               <span className="flex items-center gap-2">
                 <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                 <span>{processingStep}</span>
               </span>
-              <span>Real-Time Scan</span>
+              <span className="tabular-nums">{ocrProgress}%</span>
             </div>
             <div className="w-full h-2 overflow-hidden" style={{ backgroundColor: 'rgba(13, 31, 24, 0.16)' }}>
-              <div className="h-full animate-pulse w-3/4" style={{ backgroundColor: 'var(--cb-forest)' }} />
+              <div
+                className="h-full transition-all duration-300"
+                style={{ width: `${ocrProgress}%`, backgroundColor: 'var(--cb-forest)' }}
+              />
             </div>
           </div>
         )}

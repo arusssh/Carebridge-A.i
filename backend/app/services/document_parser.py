@@ -90,6 +90,12 @@ _MODERATE_MEDICAL_PATTERNS = [
 ]
 
 
+def _with_article(label: str) -> str:
+    clean = label.strip()
+    article = "an" if clean[:1].lower() in ("a", "e", "i", "o", "u") else "a"
+    return f"{article} {clean}"
+
+
 def validate_clinical_document(text: str) -> Dict[str, Any]:
     """
     Validates that extracted text genuinely represents a medical prescription,
@@ -126,7 +132,7 @@ def validate_clinical_document(text: str) -> Dict[str, Any]:
             "detected_type": best_non_medical_type,
             "reason": f"Matched {best_non_medical_hits} non-medical indicators for {best_non_medical_type}.",
             "error": (
-                f"Invalid document: this file appears to be a {best_non_medical_type}, "
+                f"Invalid document: this file appears to be {_with_article(best_non_medical_type)}, "
                 "not a medical prescription or discharge summary. Please upload a valid clinical document."
             ),
         }
@@ -181,7 +187,7 @@ def _parse_invalid_vision_json(text: str) -> Optional[Dict[str, Any]]:
             "invalid_document": True,
             "detected_type": detected,
             "error": (
-                f"Invalid document: this appears to be a {detected}, not a medical prescription "
+                f"Invalid document: this appears to be {_with_article(detected)}, not a medical prescription "
                 f"or discharge summary. {reason}"
             ),
             "text": "",
@@ -618,9 +624,8 @@ class DocumentParser:
                 "success": False,
                 "error_code": "OCR_ENGINE_UNAVAILABLE",
                 "error": (
-                    "Image OCR requires a Gemini Vision API key on this server. "
-                    "Add your Gemini API key below to scan photos in real time, upload a text-based PDF, "
-                    "or paste your prescription text in Manual Intake."
+                    "Could not read text from this image automatically on the server. "
+                    "Please upload a clear image, a text-based PDF, or paste your prescription text in Manual Intake."
                 ),
                 "text": "",
                 "filename": filename,
@@ -633,8 +638,8 @@ class DocumentParser:
             return {
                 "success": False,
                 "error": (
-                    "Unable to scan this image with the Vision API. "
-                    "Please verify your Gemini API key is valid and has quota available, then try again."
+                    "Unable to read this image right now. "
+                    "Please ensure the photo is clear and well-lit, or try uploading a PDF or text file."
                 ),
                 "text": "",
                 "filename": filename,

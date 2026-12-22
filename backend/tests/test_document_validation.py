@@ -42,13 +42,13 @@ Follow-up: Review after 3 days if fever persists.
 def test_rejects_exam_date_sheet_text():
     res = validate_clinical_document(EXAM_DATE_SHEET)
     assert res["is_medical"] is False
-    assert "exam" in res["detected_type"].lower()
+    assert "an exam date sheet" in res["error"].lower()
 
 
 def test_rejects_invoice_text():
     res = validate_clinical_document(INVOICE_TEXT)
     assert res["is_medical"] is False
-    assert "invoice" in res["detected_type"].lower()
+    assert "an invoice" in res["error"].lower()
 
 
 def test_accepts_valid_prescription_text():
@@ -96,7 +96,9 @@ def test_upload_image_without_engine_never_returns_fake_data(monkeypatch):
     files = {"file": ("exam_photo.png", io.BytesIO(png_bytes), "image/png")}
     response = client.post("/api/upload-document", files=files)
     assert response.status_code == 503
-    assert "gemini" in response.json()["detail"].lower()
+    detail = response.json()["detail"].lower()
+    assert "api key" not in detail
+    assert "could not read" in detail
 
 
 def test_parse_invalid_vision_json_handles_fenced_response():

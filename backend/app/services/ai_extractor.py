@@ -238,7 +238,7 @@ class AIExtractor:
         # Metadata extraction
         detected_patient = patient_name or "Patient"
         diagnosis = "Post-treatment recovery and care coordination"
-        hospital = "Regional Medical Center"
+        hospital = "Not specified"
         physician = "Attending Physician"
         discharge_date = "Current Recovery Cycle"
 
