@@ -179,18 +179,14 @@ def _lookup_openfda(query: str) -> Optional[Dict[str, Optional[str]]]:
 def lookup_drug_info(name: str) -> Dict[str, Optional[str]]:
     """
     Returns grounded plain-language illness use & warning for a medication name.
-    Checks OpenFDA first (free public label API), then CareBridge's exact reference table.
-    Returns None values when unknown (never invents an illness use).
+    Uses curated plain-English descriptions first for common clinic drugs (avoids
+    jargon-heavy combo brand labels like ZITUVIMET for plain Metformin), and falls
+    back to live OpenFDA Drug Label lookup for any other medication.
     """
     clean = _clean_drug_query(name)
     low = clean.lower()
 
-    # 1. Live OpenFDA label lookup (when online and outside unit tests)
-    fda = _lookup_openfda(clean)
-    if fda:
-        return fda
-
-    # 2. Exact keyword match in curated reference table
+    # 1. Exact keyword match in curated plain-English reference table
     for key, (treats, warn) in _REFERENCE_DRUG_INFO.items():
         if re.search(rf"\b{re.escape(key)}\b", low):
             return {
@@ -198,6 +194,11 @@ def lookup_drug_info(name: str) -> Dict[str, Optional[str]]:
                 "key_warning": warn,
                 "source": "CareBridge Reference",
             }
+
+    # 2. Live OpenFDA label lookup for medications outside the reference table
+    fda = _lookup_openfda(clean)
+    if fda:
+        return fda
 
     return {
         "treats_illness": None,
