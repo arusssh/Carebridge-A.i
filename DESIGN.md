@@ -105,7 +105,7 @@ Full-bleed alternating tonal bands separate narrative chapters with equal outer 
 2. **Method Band (`#method`):** Proportional three-segment clinical timeline (`4 seconds` / `2 seconds` / `30 days at home`) followed by the printed foil strip cross-check narrative.
 3. **Interactive Dosage Guard (`#guard`):** Asymmetric 7/5 layout featuring a live Paracetamol ceiling simulator (`data-ui="dosage-guard-simulator"`) and vertical recovery photography.
 4. **Safety & Illness Cross-Check (`#safety`):** Left-hand recovery documentary photograph paired with six verification layer tiles covering Indian & Generic references, live OpenFDA lookup, illness cross-check, unit guard, non-medical rejection, and strip editing.
-5. **FAQ Accordion (`#faq`) & Launch Banner (`#launch`):** Sticky left question header with `<details name="carebridge-faq">` tiles, leading into an inline patient-name portal launcher and balanced footer wordmark.
+5. **FAQ Accordion (`#faq`) & Footer:** Sticky left question header with `<details name="carebridge-faq">` tiles, leading directly into the deep forest footer with a balanced `CareBridge` wordmark.
 
 ## Elevation & Depth
 

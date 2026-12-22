@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowRight, Plus, Minus, ShieldCheck, Check, AlertTriangle } from 'lucide-react';
+import { ArrowRight, Plus, Minus, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 
 interface LandingPageProps {
@@ -179,7 +179,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   const [activeFolderIdx, setActiveFolderIdx] = useState<number>(0);
   const [guardIdx, setGuardIdx] = useState<number>(0);
-  const [ctaPatientName, setCtaPatientName] = useState<string>('');
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -207,11 +206,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const triggerFolderAction = (type: FolderTabSpec['actionType']) => {
     if (type === 'demo') onTryDemo();
     else onOpenScanner();
-  };
-
-  const handleSentenceSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onTryDemo(ctaPatientName.trim() || undefined);
   };
 
   return (
@@ -888,90 +882,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 ))}
               </div>
             </div>
-          </div>
-        </section>
-
-        {/* SECTION 5 — CTA SENTENCE WITH A BLANK (#launch) */}
-        <section
-          id="launch"
-          style={{
-            backgroundColor: 'var(--cb-forest)',
-            color: '#f4f7f5',
-            paddingInline: 'var(--cb-margin)',
-            paddingBlock: 'clamp(5rem, 10vw, 8.5rem)'
-          }}
-        >
-          <div className="cb-container">
-            <form onSubmit={handleSentenceSubmit} className="flex flex-col gap-8 max-w-5xl cb-reveal">
-              <h2
-                className="font-extrabold"
-                style={{
-                  fontSize: 'var(--step-head)',
-                  lineHeight: 1.06,
-                  letterSpacing: '-0.025em',
-                  color: '#ffffff',
-                  maxWidth: '14ch'
-                }}
-              >
-                Start a care plan
-              </h2>
-
-              <div
-                className="flex flex-wrap items-baseline gap-x-4 gap-y-4 font-extrabold"
-                style={{
-                  fontSize: 'var(--step-lead)',
-                  lineHeight: 1.25,
-                  letterSpacing: '-0.02em',
-                  color: '#d4e6dd'
-                }}
-              >
-                <span>Prepare a recovery plan for</span>
-                <input
-                  type="text"
-                  aria-label="Patient name"
-                  value={ctaPatientName}
-                  onChange={(e) => setCtaPatientName(e.target.value)}
-                  placeholder="Your name"
-                  className="font-extrabold px-4 py-1.5 border-0 placeholder-[#6ee7b7]/60"
-                  style={{
-                    backgroundColor: 'var(--cb-forest-mid)',
-                    color: 'var(--cb-accent-bright)',
-                    width: '8.2em',
-                    maxWidth: '100%',
-                    fontSize: 'inherit',
-                    lineHeight: 1.15
-                  }}
-                />
-                <button
-                  type="submit"
-                  className="tactile-btn cb-motif-btn font-extrabold px-6 py-2 border-0 cursor-pointer inline-flex items-center gap-2"
-                  style={{
-                    backgroundColor: 'var(--cb-accent-bright)',
-                    color: 'var(--cb-forest-deep)',
-                    fontSize: 'inherit',
-                    lineHeight: 1.15
-                  }}
-                >
-                  <span>Open Portal</span>
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                <p style={{ fontSize: 'var(--step-body)', lineHeight: 1.6, color: '#cde2d8', maxWidth: '52ch' }}>
-                  Opens your CareBridge recovery workspace with an editable sample slip so you can test the flow first. Have your own prescription ready?
-                </p>
-
-                <button
-                  type="button"
-                  onClick={onOpenScanner}
-                  className="cb-text-link font-bold bg-transparent p-0 cursor-pointer inline-flex items-center gap-1.5"
-                  style={{ color: '#6ee7b7', fontSize: 'var(--step-small)' }}
-                >
-                  <span>Open Document Scanner</span>
-                  <Check className="w-4 h-4" />
-                </button>
-              </div>
-            </form>
           </div>
         </section>
       </main>
