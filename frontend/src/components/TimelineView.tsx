@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { 
-  Calendar, 
-  Clock, 
-  MapPin, 
-  CheckCircle2, 
+import {
+  Calendar,
+  Clock,
+  MapPin,
+  CheckCircle2,
   Stethoscope,
   FlaskConical,
   Scissors,
@@ -30,17 +30,13 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   const [selectedPhaseFilter, setSelectedPhaseFilter] = useState<string>('ALL');
   const [copiedAptId, setCopiedAptId] = useState<string | null>(null);
   const [expandedAptId, setExpandedAptId] = useState<string | null>(null);
-  const [prepChecklist, setPrepChecklist] = useState<Record<string, boolean>>({
-    'prep-1': true,
-    'prep-2': false,
-    'prep-3': false
-  });
+  const [prepChecklist, setPrepChecklist] = useState<Record<string, boolean>>({});
 
   const handleCopyAppointment = (apt: any) => {
     const text = `Medical Appointment: ${apt.provider_name} (${apt.specialty || 'Consultation'})\nTimeframe: ${apt.timeframe_description}\nPurpose: ${apt.purpose}\nLocation: ${apt.location || 'Outpatient Clinic'}`;
-    navigator.clipboard.writeText(text);
+    navigator.clipboard?.writeText(text).catch(() => {});
     setCopiedAptId(apt.id);
-    setTimeout(() => setCopiedAptId(null), 2500);
+    window.setTimeout(() => setCopiedAptId(null), 2500);
   };
 
   const toggleChecklistItem = (key: string) => {
@@ -48,86 +44,66 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   };
 
   const filteredTimeline = timeline.filter(bucket => {
+    const p = bucket.phase.toLowerCase();
     if (selectedPhaseFilter === 'ALL') return true;
-    if (selectedPhaseFilter === 'IMMEDIATE') {
-      return bucket.phase.toLowerCase().includes('day 0') || bucket.phase.toLowerCase().includes('immediate') || bucket.phase.toLowerCase().includes('day 1');
-    }
-    if (selectedPhaseFilter === 'WEEK1_2') {
-      return bucket.phase.toLowerCase().includes('week 1') || bucket.phase.toLowerCase().includes('week 2') || bucket.phase.toLowerCase().includes('days 4');
-    }
-    if (selectedPhaseFilter === 'LONGTERM') {
-      return bucket.phase.toLowerCase().includes('30') || bucket.phase.toLowerCase().includes('chronic') || bucket.phase.toLowerCase().includes('ongoing');
-    }
+    if (selectedPhaseFilter === 'IMMEDIATE') return p.includes('day 0') || p.includes('immediate') || p.includes('day 1');
+    if (selectedPhaseFilter === 'WEEK1_2') return p.includes('week 1') || p.includes('week 2') || p.includes('days 4');
+    if (selectedPhaseFilter === 'LONGTERM') return p.includes('30') || p.includes('chronic') || p.includes('ongoing');
     return true;
   });
 
-  return (
-    <div className="max-w-5xl mx-auto py-8 px-4 sm:px-6 space-y-8">
-      {/* Header */}
-      <div className="bg-white rounded-lg border border-slate-200 p-6 shadow-2xs space-y-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <span className="text-[11px] font-mono tracking-wider uppercase text-emerald-700 font-semibold block mb-1">
-              Chronological Care Trajectory
-            </span>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-              Recovery Timeline &amp; Consultations
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600 max-w-2xl leading-relaxed">
-              Step-by-step milestone progression from acute hospital discharge through 30-day clinical stabilization.
-            </p>
-          </div>
+  const phaseFilters = [
+    { id: 'ALL', label: 'All Phases' },
+    { id: 'IMMEDIATE', label: 'Days 0–3' },
+    { id: 'WEEK1_2', label: 'Days 4–14' },
+    { id: 'LONGTERM', label: 'Day 30+' }
+  ];
 
-          {/* Interactive Phase Filter Buttons */}
-          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-md self-start sm:self-auto text-xs font-semibold">
+  const prepItems = [
+    { id: 'prep-1', text: 'Bring discharge summary & prescription slip' },
+    { id: 'prep-2', text: 'Record recent blood pressure & temperature log' },
+    { id: 'prep-3', text: 'Bring printed Doctor Clarification Sheet' }
+  ];
+
+  return (
+    <div className="max-w-5xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+      {/* Header */}
+      <div className="cb-panel p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight" style={{ color: 'var(--cb-ink)' }}>
+            Recovery Timeline &amp; Consultations
+          </h1>
+          <p className="text-sm max-w-2xl leading-relaxed" style={{ color: 'var(--cb-muted)' }}>
+            Step-by-step milestone progression from acute clinic discharge through 30-day stabilization.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1 p-1 self-start sm:self-auto text-xs font-bold shrink-0" style={{ backgroundColor: 'var(--cb-surface)' }}>
+          {phaseFilters.map((f) => (
             <button
+              key={f.id}
               type="button"
-              onClick={() => setSelectedPhaseFilter('ALL')}
-              className={`px-3 py-1.5 rounded transition cursor-pointer ${
-                selectedPhaseFilter === 'ALL' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
+              onClick={() => setSelectedPhaseFilter(f.id)}
+              className="px-3 py-1.5 transition cursor-pointer whitespace-nowrap"
+              style={{
+                backgroundColor: selectedPhaseFilter === f.id ? 'var(--cb-forest)' : 'transparent',
+                color: selectedPhaseFilter === f.id ? '#f4f7f5' : 'var(--cb-muted)'
+              }}
             >
-              All Phases
+              {f.label}
             </button>
-            <button
-              type="button"
-              onClick={() => setSelectedPhaseFilter('IMMEDIATE')}
-              className={`px-3 py-1.5 rounded transition cursor-pointer ${
-                selectedPhaseFilter === 'IMMEDIATE' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Days 0–3
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedPhaseFilter('WEEK1_2')}
-              className={`px-3 py-1.5 rounded transition cursor-pointer ${
-                selectedPhaseFilter === 'WEEK1_2' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Days 4–14
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedPhaseFilter('LONGTERM')}
-              className={`px-3 py-1.5 rounded transition cursor-pointer ${
-                selectedPhaseFilter === 'LONGTERM' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Day 30+
-            </button>
-          </div>
+          ))}
         </div>
       </div>
 
-      {/* Scheduled Provider Follow-ups Section */}
+      {/* Scheduled Provider Follow-ups */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-            <Stethoscope className="w-5 h-5 text-emerald-700" />
-            <span>Scheduled Provider Follow-ups ({carePlan.appointments.length})</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold flex items-center gap-2" style={{ color: 'var(--cb-ink)' }}>
+            <Stethoscope className="w-5 h-5" style={{ color: 'var(--cb-accent-text)' }} />
+            <span>Scheduled Follow-ups ({carePlan.appointments.length})</span>
           </h2>
-          <span className="text-xs text-slate-500">Tap cards to copy or review appointment prep notes</span>
+          <span className="text-xs" style={{ color: 'var(--cb-muted)' }}>Copy details or review visit prep notes</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -136,54 +112,48 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             const isExpanded = expandedAptId === apt.id;
 
             return (
-              <div 
-                key={apt.id} 
-                className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs space-y-3 relative overflow-hidden transition hover:border-emerald-300"
-              >
-                <div className="absolute top-0 left-0 w-1.5 h-full bg-emerald-600" />
-                
+              <div key={apt.id} className="cb-panel p-5 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-slate-100 text-slate-800 border border-slate-200">
+                    <span className="cb-badge-ok px-2 py-0.5 text-[11px] font-bold">
                       {apt.specialty || 'Clinical Follow-up'}
                     </span>
-                    <h3 className="text-base font-bold text-slate-900 mt-1.5">
+                    <h3 className="text-base font-bold mt-2" style={{ color: 'var(--cb-ink)' }}>
                       {apt.provider_name}
                     </h3>
                   </div>
 
-                  <span className="px-2.5 py-1 rounded text-xs font-bold bg-slate-100 text-slate-800 tabular-nums flex items-center gap-1 shrink-0 border border-slate-200">
-                    <Clock className="w-3.5 h-3.5 text-slate-500" />
+                  <span className="cb-badge-neutral px-2.5 py-1 text-xs font-bold tabular-nums flex items-center gap-1 shrink-0" style={{ color: 'var(--cb-ink)' }}>
+                    <Clock className="w-3.5 h-3.5" style={{ color: 'var(--cb-muted)' }} />
                     Day ~{apt.target_day_offset || 14}
                   </span>
                 </div>
 
-                <div className="space-y-1 text-xs text-slate-600">
-                  <p className="font-medium text-slate-800">
-                    Target Window: <strong className="text-emerald-700">{apt.timeframe_description}</strong>
+                <div className="space-y-1 text-xs" style={{ color: 'var(--cb-muted)' }}>
+                  <p className="font-semibold" style={{ color: 'var(--cb-ink)' }}>
+                    Target Window: <strong style={{ color: 'var(--cb-accent-text)' }}>{apt.timeframe_description}</strong>
                   </p>
-                  <p className="text-slate-600 leading-normal">{apt.purpose}</p>
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500 pt-1">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <p className="leading-normal">{apt.purpose}</p>
+                  <div className="flex items-center gap-1.5 pt-1">
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
                     <span>{apt.location || 'Outpatient Clinic / Surgery Center'}</span>
                   </div>
                 </div>
 
-                {/* Interactive Action Bar */}
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                <div className="flex items-center justify-between pt-3 border-t text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
                   <button
                     type="button"
                     onClick={() => handleCopyAppointment(apt)}
-                    className="tactile-btn inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded border border-slate-200 font-medium transition cursor-pointer"
+                    className="cb-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 font-bold cursor-pointer"
                   >
                     {isCopied ? (
                       <>
-                        <Check className="w-3 h-3 text-emerald-700" />
-                        <span className="text-emerald-800 font-semibold">Copied!</span>
+                        <Check className="w-3.5 h-3.5" style={{ color: 'var(--cb-accent-text)' }} />
+                        <span style={{ color: 'var(--cb-accent-text)' }}>Copied</span>
                       </>
                     ) : (
                       <>
-                        <Copy className="w-3 h-3 text-slate-400" />
+                        <Copy className="w-3.5 h-3.5" style={{ color: 'var(--cb-muted)' }} />
                         <span>Copy Details</span>
                       </>
                     )}
@@ -192,62 +162,42 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setExpandedAptId(isExpanded ? null : apt.id)}
-                    className="tactile-btn inline-flex items-center gap-1 text-emerald-800 font-semibold hover:text-emerald-900 cursor-pointer"
+                    className="inline-flex items-center gap-1 font-bold cursor-pointer bg-transparent border-0 p-0"
+                    style={{ color: 'var(--cb-accent-text)' }}
                   >
                     <span>{isExpanded ? 'Hide Checklist' : 'Prep Checklist'}</span>
-                    {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                   </button>
                 </div>
 
-                {/* Expandable Interactive Pre-Visit Checklist */}
                 {isExpanded && (
-                  <div className="mt-3 p-3 bg-slate-50 rounded border border-slate-200 text-xs space-y-2 animate-in fade-in duration-150">
-                    <span className="font-bold text-slate-900 block flex items-center gap-1.5">
-                      <ClipboardList className="w-3.5 h-3.5 text-emerald-700" />
-                      Pre-Appointment Checklist:
+                  <div className="cb-panel-muted p-3.5 text-xs space-y-2">
+                    <span className="font-bold flex items-center gap-1.5" style={{ color: 'var(--cb-ink)' }}>
+                      <ClipboardList className="w-3.5 h-3.5" style={{ color: 'var(--cb-accent-text)' }} />
+                      Pre-Appointment Checklist
                     </span>
                     <div className="space-y-1.5">
-                      <label 
-                        onClick={() => toggleChecklistItem('prep-1')}
-                        className="flex items-center gap-2 cursor-pointer select-none text-[11px] text-slate-700 hover:text-slate-900"
-                      >
-                        {prepChecklist['prep-1'] ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                        ) : (
-                          <Circle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        )}
-                        <span className={prepChecklist['prep-1'] ? 'line-through text-slate-400' : ''}>
-                          Bring discharge summary &amp; prescription slip
-                        </span>
-                      </label>
-
-                      <label 
-                        onClick={() => toggleChecklistItem('prep-2')}
-                        className="flex items-center gap-2 cursor-pointer select-none text-[11px] text-slate-700 hover:text-slate-900"
-                      >
-                        {prepChecklist['prep-2'] ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                        ) : (
-                          <Circle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        )}
-                        <span className={prepChecklist['prep-2'] ? 'line-through text-slate-400' : ''}>
-                          Record recent blood pressure &amp; temperature log
-                        </span>
-                      </label>
-
-                      <label 
-                        onClick={() => toggleChecklistItem('prep-3')}
-                        className="flex items-center gap-2 cursor-pointer select-none text-[11px] text-slate-700 hover:text-slate-900"
-                      >
-                        {prepChecklist['prep-3'] ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                        ) : (
-                          <Circle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        )}
-                        <span className={prepChecklist['prep-3'] ? 'line-through text-slate-400' : ''}>
-                          Bring printed Doctor Clarification Sheet
-                        </span>
-                      </label>
+                      {prepItems.map((item) => {
+                        const key = `${apt.id}-${item.id}`;
+                        const checked = !!prepChecklist[key];
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            aria-pressed={checked}
+                            onClick={() => toggleChecklistItem(key)}
+                            className="w-full text-left flex items-center gap-2 cursor-pointer bg-transparent border-0 p-0 text-xs"
+                            style={{ color: checked ? 'var(--cb-muted)' : 'var(--cb-ink)' }}
+                          >
+                            {checked ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--cb-accent-text)' }} />
+                            ) : (
+                              <Circle className="w-3.5 h-3.5 shrink-0" style={{ color: '#8aa398' }} />
+                            )}
+                            <span className={checked ? 'line-through' : ''}>{item.text}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -258,73 +208,79 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
       </div>
 
       {/* Chronological Roadmap Timeline */}
-      <div className="space-y-6 pt-4">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-            <Milestone className="w-5 h-5 text-slate-700" />
+      <div className="space-y-6 pt-2">
+        <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-subtle)' }}>
+          <h2 className="text-lg font-bold flex items-center gap-2" style={{ color: 'var(--cb-ink)' }}>
+            <Milestone className="w-5 h-5" style={{ color: 'var(--cb-accent-text)' }} />
             <span>Milestone Recovery Phases</span>
           </h2>
-          <span className="text-xs text-slate-500 tabular-nums">
+          <span className="text-xs font-semibold tabular-nums" style={{ color: 'var(--cb-muted)' }}>
             Showing {filteredTimeline.length} of {timeline.length} Phase Blocks
           </span>
         </div>
 
         {filteredTimeline.length === 0 ? (
-          <div className="bg-white rounded-lg border border-slate-200 p-8 text-center text-slate-500 text-xs space-y-1">
-            <Calendar className="w-8 h-8 text-slate-300 mx-auto" />
-            <p className="font-semibold text-slate-700">No events found for this phase filter.</p>
-            <p className="text-[11px] text-slate-400">Select &ldquo;All Phases&rdquo; to see the full 30-day care trajectory.</p>
+          <div className="cb-panel p-8 text-center text-xs space-y-1.5" style={{ color: 'var(--cb-muted)' }}>
+            <Calendar className="w-8 h-8 mx-auto" style={{ color: '#8aa398' }} />
+            <p className="font-bold text-sm" style={{ color: 'var(--cb-ink)' }}>No events found for this phase filter.</p>
+            <p>Select &ldquo;All Phases&rdquo; to see the full 30-day care trajectory.</p>
           </div>
         ) : (
-          <div className="relative pl-6 sm:pl-8 space-y-8 before:absolute before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-            {filteredTimeline.map((bucket, bIdx) => (
-              <div key={bIdx} className="relative">
-                {/* Timeline Step Indicator */}
-                <div className="absolute -left-6 sm:-left-8 top-1.5 w-6 h-6 rounded-full bg-white border-2 border-emerald-600 flex items-center justify-center text-emerald-800 font-bold text-xs shadow-2xs tabular-nums">
-                  {bIdx + 1}
-                </div>
-
-                <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-3">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                    <h3 className="text-sm font-bold text-slate-900">
-                      {bucket.phase}
-                    </h3>
-                    <span className="text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded tabular-nums">
-                      {bucket.events.length} Milestones
-                    </span>
+          <div className="relative pl-8 space-y-6 before:absolute before:left-3 before:top-2 before:bottom-2 before:w-px" style={{ '--tw-before-bg': '#b8cbc1' } as React.CSSProperties}>
+            <div className="space-y-6">
+              {filteredTimeline.map((bucket, bIdx) => (
+                <div key={bucket.phase} className="relative">
+                  <div
+                    className="absolute -left-8 top-2 w-6 h-6 flex items-center justify-center font-bold text-xs tabular-nums"
+                    style={{ backgroundColor: 'var(--cb-forest)', color: '#34d399' }}
+                  >
+                    {bIdx + 1}
                   </div>
 
-                  <div className="space-y-2.5">
-                    {bucket.events.map((evt) => (
-                      <div 
-                        key={evt.id} 
-                        className="p-3.5 rounded border border-slate-200 bg-slate-50/70 hover:bg-slate-50 transition flex items-start justify-between gap-3 text-xs"
-                      >
-                        <div className="flex items-start gap-3">
-                          <div className="p-2 rounded bg-white border border-slate-200 text-slate-700 shrink-0 mt-0.5">
-                            {evt.type === 'APPOINTMENT' && <Stethoscope className="w-4 h-4 text-emerald-700" />}
-                            {evt.type === 'LAB_MILESTONE' && <FlaskConical className="w-4 h-4 text-slate-700" />}
-                            {evt.type === 'PROCEDURE_MILESTONE' && <Scissors className="w-4 h-4 text-slate-700" />}
-                            {evt.type === 'MEDICATION_COMPLETION' && <Pill className="w-4 h-4 text-emerald-700" />}
-                          </div>
-                          <div>
-                            <div className="font-bold text-slate-900 text-xs sm:text-sm">{evt.title}</div>
-                            <div className="text-[11px] font-semibold text-emerald-700">{evt.subtitle}</div>
-                            <p className="text-slate-600 text-[11px] mt-1 leading-normal">{evt.details}</p>
-                          </div>
-                        </div>
+                  <div className="cb-panel p-5 sm:p-6 space-y-3">
+                    <div className="flex items-center justify-between border-b pb-2.5" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <h3 className="text-sm font-bold" style={{ color: 'var(--cb-ink)' }}>
+                        {bucket.phase}
+                      </h3>
+                      <span className="cb-badge-neutral px-2.5 py-0.5 text-xs font-bold tabular-nums">
+                        {bucket.events.length} Milestone(s)
+                      </span>
+                    </div>
 
-                        <div className="text-right shrink-0">
-                          <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-white border border-slate-200 text-slate-700 tabular-nums">
+                    <div className="space-y-2.5">
+                      {bucket.events.map((evt) => (
+                        <div key={evt.id} className="cb-panel-muted p-3.5 flex items-start justify-between gap-3 text-xs">
+                          <div className="flex items-start gap-3">
+                            <div className="p-2 bg-white shrink-0 mt-0.5" style={{ color: 'var(--cb-accent-text)' }}>
+                              {evt.type === 'APPOINTMENT' ? (
+                                <Stethoscope className="w-4 h-4" />
+                              ) : evt.type === 'LAB_MILESTONE' ? (
+                                <FlaskConical className="w-4 h-4" />
+                              ) : evt.type === 'PROCEDURE_MILESTONE' ? (
+                                <Scissors className="w-4 h-4" />
+                              ) : evt.type === 'MEDICATION_COMPLETION' ? (
+                                <Pill className="w-4 h-4" />
+                              ) : (
+                                <Calendar className="w-4 h-4" />
+                              )}
+                            </div>
+                            <div>
+                              <div className="font-bold text-sm" style={{ color: 'var(--cb-ink)' }}>{evt.title}</div>
+                              <div className="font-semibold" style={{ color: 'var(--cb-accent-text)' }}>{evt.subtitle}</div>
+                              <p className="mt-1 leading-normal" style={{ color: 'var(--cb-muted)' }}>{evt.details}</p>
+                            </div>
+                          </div>
+
+                          <span className="bg-white border px-2 py-0.5 font-bold text-[11px] tabular-nums shrink-0" style={{ borderColor: 'var(--border-subtle)', color: 'var(--cb-ink)' }}>
                             {evt.timeframe}
                           </span>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
       </div>

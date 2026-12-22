@@ -1,24 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Users, 
-  UserPlus, 
-  ShieldCheck, 
-  Clock, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Phone, 
-  Mail, 
-  Heart, 
-  Bell, 
+import {
+  Users,
+  UserPlus,
+  CheckCircle2,
+  AlertTriangle,
+  Phone,
+  Mail,
+  Bell,
   Activity,
-  UserCheck,
   Stethoscope,
   User,
-  HeartHandshake,
-  Check
+  HeartHandshake
 } from 'lucide-react';
 import { CarePlan, CareCircle, CaregiverMember, CaregiverRole } from '../types';
-import { fetchCareCircle, addCaregiverMember, logCaregiverActivity } from '../api/client';
+import { fetchCareCircle, addCaregiverMember } from '../api/client';
 
 interface CaregiverPortalProps {
   carePlan: CarePlan;
@@ -30,15 +25,14 @@ interface CaregiverPortalProps {
 export const CaregiverPortal: React.FC<CaregiverPortalProps> = ({
   carePlan,
   activePersona,
-  setActivePersona,
-  onRefreshCarePlan
+  setActivePersona
 }) => {
   const [circle, setCircle] = useState<CareCircle | null>(null);
   const [isAddOpen, setIsAddOpen] = useState<boolean>(false);
   const [name, setName] = useState<string>('');
   const [relationship, setRelationship] = useState<string>('Daughter');
   const [role, setRole] = useState<CaregiverRole>('PRIMARY_CAREGIVER');
-  const [phone, setPhone] = useState<string>('+1 (555) 000-0000');
+  const [phone, setPhone] = useState<string>('+91 98100 00000');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   const loadCircle = async () => {
@@ -61,13 +55,13 @@ export const CaregiverPortal: React.FC<CaregiverPortalProps> = ({
     setIsSubmitting(true);
     try {
       const newMember: Partial<CaregiverMember> = {
-        name,
-        relationship,
+        name: name.trim(),
+        relationship: relationship.trim(),
         role,
-        phone_number: phone,
+        phone_number: phone.trim(),
         receive_sms: true,
         receive_missed_dose_alerts: true,
-        can_complete_tasks: true
+        can_complete_tasks: role !== 'FAMILY_OBSERVER'
       };
       const updated = await addCaregiverMember(carePlan.id, newMember);
       setCircle(updated);
@@ -83,85 +77,75 @@ export const CaregiverPortal: React.FC<CaregiverPortalProps> = ({
   const pendingMorningTasks = (carePlan.tasks || []).filter(
     t => t.time_of_day === 'MORNING' && t.status !== 'COMPLETED'
   );
+  const primaryCaregiverName =
+    circle?.members?.find(m => m.role === 'PRIMARY_CAREGIVER')?.name || 'your primary caregiver';
 
   return (
-    <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 space-y-8">
-      {/* Clinical Header */}
-      <div className="text-center max-w-2xl mx-auto space-y-2">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold">
-          <Users className="w-3.5 h-3.5 text-emerald-700" />
-          <span>Care Circle Collaboration &amp; Synchronization</span>
-        </div>
-        <h1 className="text-3xl font-bold text-slate-800 tracking-tight">
-          Caregiver Circle Management
+    <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
+      {/* Header */}
+      <div className="border-b pb-5 space-y-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight" style={{ color: 'var(--cb-ink)' }}>
+          Care Circle Management
         </h1>
-        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-          Enable family members, designated proxies, and visiting clinical staff to coordinate care, log medications, and receive automated escalation alerts.
+        <p className="text-sm max-w-2xl leading-relaxed" style={{ color: 'var(--cb-muted)' }}>
+          Enable family members, designated proxies, and visiting clinical staff to coordinate care, log medications, and receive escalation alerts.
         </p>
       </div>
 
-      {/* Persona Role Switcher Banner */}
-      <div className="bg-white rounded-lg border border-slate-200 p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Persona Role Switcher */}
+      <div className="cb-panel p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Active Clinical Persona</span>
-          <h2 className="text-base font-bold text-slate-800 mt-0.5">
-            Viewing Session: <span className="text-emerald-700">{activePersona}</span>
+          <span className="text-xs font-bold" style={{ color: 'var(--cb-muted)' }}>Active Clinical Persona</span>
+          <h2 className="text-base font-bold mt-0.5" style={{ color: 'var(--cb-ink)' }}>
+            Viewing as <span style={{ color: 'var(--cb-accent-text)' }}>{activePersona}</span>
           </h2>
-          <p className="text-xs text-slate-500">Toggle perspectives to test permissions and notification routing for each member.</p>
+          <p className="text-xs mt-0.5" style={{ color: 'var(--cb-muted)' }}>
+            Toggle perspectives to test permissions and notification routing for each member.
+          </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setActivePersona(`${carePlan.patient_name} (Patient)`)}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded text-xs font-semibold transition cursor-pointer ${
-              activePersona.includes('Patient')
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-            }`}
-          >
-            <User className="w-3.5 h-3.5" />
-            <span>Patient ({carePlan.patient_name})</span>
-          </button>
-          <button
-            onClick={() => setActivePersona('Sarah Miller (Daughter & Primary Caregiver)')}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded text-xs font-semibold transition cursor-pointer ${
-              activePersona.includes('Sarah')
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-            }`}
-          >
-            <HeartHandshake className="w-3.5 h-3.5" />
-            <span>Sarah (Daughter &amp; Proxy)</span>
-          </button>
-          <button
-            onClick={() => setActivePersona('Nurse David Vance, RN (Home Health)')}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded text-xs font-semibold transition cursor-pointer ${
-              activePersona.includes('Nurse')
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-            }`}
-          >
-            <Stethoscope className="w-3.5 h-3.5" />
-            <span>Nurse David (Home RN)</span>
-          </button>
+          {[
+            { label: `Patient (${carePlan.patient_name})`, value: `${carePlan.patient_name} (Patient)`, icon: User, match: 'Patient' },
+            { label: 'Sarah (Daughter & Proxy)', value: 'Sarah Miller (Daughter & Primary Caregiver)', icon: HeartHandshake, match: 'Sarah' },
+            { label: 'Nurse David (Home RN)', value: 'Nurse David Vance, RN (Home Health)', icon: Stethoscope, match: 'Nurse' }
+          ].map((p) => {
+            const Icon = p.icon;
+            const active = activePersona.includes(p.match);
+            return (
+              <button
+                key={p.match}
+                type="button"
+                onClick={() => setActivePersona(p.value)}
+                aria-pressed={active}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold cursor-pointer ${
+                  active ? 'cb-btn-primary' : 'cb-btn-secondary'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{p.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Missed Care Check-in Alert Banner (Strict 3 Colors) */}
+      {/* Missed Care Check-in Alert Banner */}
       {pendingMorningTasks.length > 0 && (
-        <div className="p-4 bg-emerald-50/60 border border-emerald-200 rounded text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+        <div
+          className="p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          style={{ backgroundColor: 'var(--cb-amber)', color: '#1a1608' }}
+        >
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded bg-emerald-100 flex items-center justify-center shrink-0 text-emerald-800">
-              <AlertTriangle className="w-4 h-4 text-emerald-800" />
-            </div>
+            <AlertTriangle className="w-5 h-5 shrink-0" />
             <div>
-              <span className="font-bold text-slate-800 block">Caregiver Notification: Morning Tasks Incomplete</span>
-              <span className="text-slate-700">
-                {pendingMorningTasks.length} morning task(s) are pending for {carePlan.patient_name}. Escalation reminder routed to primary caregiver Sarah.
+              <span className="font-bold block">Caregiver Alert: Morning Tasks Incomplete</span>
+              <span>
+                {pendingMorningTasks.length} morning task(s) are pending for {carePlan.patient_name}. Escalation routed to {primaryCaregiverName}.
               </span>
             </div>
           </div>
-          <span className="px-3 py-1 rounded font-mono font-semibold text-[11px] bg-emerald-700 text-white shrink-0 self-start sm:self-auto uppercase tracking-wider">
+          <span className="cb-badge-dark px-3 py-1 font-bold text-xs shrink-0 self-start sm:self-auto">
             Escalation Active
           </span>
         </div>
@@ -169,56 +153,58 @@ export const CaregiverPortal: React.FC<CaregiverPortalProps> = ({
 
       {/* Care Circle Members Grid */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-            <Users className="w-5 h-5 text-slate-700" />
-            <span>Care Circle Directory ({circle?.members.length || 0})</span>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-bold flex items-center gap-2" style={{ color: 'var(--cb-ink)' }}>
+            <Users className="w-5 h-5" style={{ color: 'var(--cb-accent-text)' }} />
+            <span>Care Circle Directory ({circle?.members?.length || 0})</span>
           </h2>
 
           <button
+            type="button"
             onClick={() => setIsAddOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded shadow-2xs transition cursor-pointer"
+            className="cb-btn-accent tactile-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold cursor-pointer"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>Enroll Caregiver</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {circle?.members?.map((member) => (
-            <div 
-              key={member.id} 
-              className="bg-white rounded-lg border border-slate-200 p-5 shadow-xs space-y-3"
-            >
-              <div className="flex items-start justify-between">
+        <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${
+          (circle?.members?.length || 0) >= 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'
+        }`}>
+          {(circle?.members || []).map((member) => (
+            <div key={member.id} className="cb-panel p-5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="font-bold text-slate-800 text-sm">{member.name}</h3>
-                  <span className="text-xs text-emerald-700 font-medium">{member.relationship}</span>
+                  <h3 className="font-bold text-sm" style={{ color: 'var(--cb-ink)' }}>{member.name}</h3>
+                  <span className="text-xs font-semibold" style={{ color: 'var(--cb-accent-text)' }}>{member.relationship}</span>
                 </div>
-                <span className="px-2 py-0.5 rounded font-mono text-[10px] font-semibold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
-                  {member.role.replace('_', ' ')}
+                <span className="cb-badge-neutral px-2 py-0.5 text-[11px] font-bold">
+                  {member.role.replace(/_/g, ' ')}
                 </span>
               </div>
 
-              <div className="space-y-1.5 text-xs text-slate-600">
+              <div className="space-y-1.5 text-xs" style={{ color: 'var(--cb-muted)' }}>
                 <div className="flex items-center gap-2">
-                  <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span className="font-mono text-slate-800">{member.phone_number}</span>
+                  <Phone className="w-3.5 h-3.5 shrink-0" />
+                  <span className="font-semibold tabular-nums" style={{ color: 'var(--cb-ink)' }}>{member.phone_number}</span>
                 </div>
                 {member.email && (
                   <div className="flex items-center gap-2">
-                    <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <Mail className="w-3.5 h-3.5 shrink-0" />
                     <span>{member.email}</span>
                   </div>
                 )}
               </div>
 
-              <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 font-medium">
-                <span className="flex items-center gap-1.5 text-slate-800 font-semibold">
-                  <Bell className="w-3 h-3 text-emerald-700" />
-                  SMS Alerts Enabled
+              <div className="pt-2.5 border-t flex items-center justify-between text-xs font-semibold" style={{ borderColor: 'var(--border-subtle)' }}>
+                <span className="flex items-center gap-1.5" style={{ color: 'var(--cb-ink)' }}>
+                  <Bell className="w-3.5 h-3.5" style={{ color: 'var(--cb-accent-text)' }} />
+                  SMS Alerts On
                 </span>
-                <span className="text-emerald-700 font-semibold">Authorized to Log</span>
+                <span style={{ color: 'var(--cb-accent-text)' }}>
+                  {member.can_complete_tasks ? 'Can Log Doses' : 'View Only'}
+                </span>
               </div>
             </div>
           ))}
@@ -226,34 +212,36 @@ export const CaregiverPortal: React.FC<CaregiverPortalProps> = ({
       </div>
 
       {/* Live Shared Activity Timeline */}
-      <div className="bg-white rounded-lg border border-slate-200 p-6 sm:p-8 shadow-xs space-y-4">
-        <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-          <Activity className="w-5 h-5 text-emerald-700" />
-          <span>Real-Time Care Coordination Audit Trail</span>
-        </h2>
-        <p className="text-xs text-slate-500">
-          Timestamped record of care events, medication administrations, and provider verifications across authorized team members.
-        </p>
+      <div className="cb-panel p-6 sm:p-8 space-y-4">
+        <div className="space-y-1">
+          <h2 className="text-lg font-bold flex items-center gap-2" style={{ color: 'var(--cb-ink)' }}>
+            <Activity className="w-5 h-5" style={{ color: 'var(--cb-accent-text)' }} />
+            <span>Care Coordination Audit Trail</span>
+          </h2>
+          <p className="text-xs" style={{ color: 'var(--cb-muted)' }}>
+            Timestamped record of care events, medication logs, and provider verifications across authorized team members.
+          </p>
+        </div>
 
-        <div className="divide-y divide-slate-100 pt-2">
+        <div className="divide-y pt-2" style={{ borderColor: 'var(--border-subtle)' }}>
           {(circle?.activity_feed || []).map((act) => (
-            <div key={act.id} className="py-3 flex items-start justify-between gap-4 text-xs">
+            <div key={act.id} className="py-3.5 flex items-start justify-between gap-4 text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
               <div className="flex items-start gap-3">
-                <div className="w-7 h-7 rounded bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 font-bold shrink-0 mt-0.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                <div className="w-7 h-7 flex items-center justify-center shrink-0 mt-0.5" style={{ backgroundColor: 'var(--cb-teal-tint)', color: 'var(--cb-forest)' }}>
+                  <CheckCircle2 className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-800">{act.actor_name}</span>
-                    <span className="text-slate-400">&bull;</span>
-                    <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{act.actor_role}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold" style={{ color: 'var(--cb-ink)' }}>{act.actor_name}</span>
+                    <span style={{ color: '#9ab0a5' }}>&bull;</span>
+                    <span className="font-semibold" style={{ color: 'var(--cb-muted)' }}>{act.actor_role}</span>
                   </div>
-                  <p className="text-slate-700 mt-0.5 leading-relaxed">{act.description}</p>
+                  <p className="mt-0.5 leading-relaxed" style={{ color: 'var(--cb-muted)' }}>{act.description}</p>
                 </div>
               </div>
 
-              <span className="text-[10px] text-slate-400 font-mono tabular-nums shrink-0">
-                {act.timestamp.slice(11, 16)} UTC
+              <span className="text-xs tabular-nums shrink-0 font-semibold" style={{ color: 'var(--cb-muted)' }}>
+                {act.timestamp ? `${act.timestamp.slice(11, 16)} UTC` : '—'}
               </span>
             </div>
           ))}
@@ -262,41 +250,44 @@ export const CaregiverPortal: React.FC<CaregiverPortalProps> = ({
 
       {/* Add Caregiver Modal */}
       {isAddOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-800/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form onSubmit={handleAddMember} className="bg-white rounded-lg max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <h3 className="text-base font-bold text-slate-800">Enroll New Care Circle Member</h3>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(7, 25, 19, 0.72)' }}
+        >
+          <form onSubmit={handleAddMember} className="cb-panel max-w-md w-full p-6 space-y-4">
+            <h3 className="text-base font-bold" style={{ color: 'var(--cb-ink)' }}>Enroll New Care Circle Member</h3>
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Full Name</label>
+                <label className="block font-bold mb-1" style={{ color: 'var(--cb-ink)' }}>Full Name</label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Eleanor Vance"
-                  className="w-full px-3 py-2 border border-slate-300 rounded text-xs font-medium text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
+                  placeholder="e.g. Meera Sharma"
+                  className="cb-input w-full px-3 py-2 text-xs font-medium"
                   required
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Relationship / Clinical Role</label>
+                <label className="block font-bold mb-1" style={{ color: 'var(--cb-ink)' }}>Relationship / Clinical Role</label>
                 <input
                   type="text"
                   value={relationship}
                   onChange={(e) => setRelationship(e.target.value)}
                   placeholder="e.g. Spouse / Physical Therapist"
-                  className="w-full px-3 py-2 border border-slate-300 rounded text-xs font-medium text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
+                  className="cb-input w-full px-3 py-2 text-xs font-medium"
                   required
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Access Role &amp; Permissions</label>
+                <label className="block font-bold mb-1" style={{ color: 'var(--cb-ink)' }}>Access Role &amp; Permissions</label>
                 <select
                   value={role}
                   onChange={(e) => setRole(e.target.value as CaregiverRole)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded text-xs font-medium text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
+                  className="cb-input w-full px-3 py-2 text-xs font-medium"
                 >
                   <option value="PRIMARY_CAREGIVER">Primary Caregiver (Full Management)</option>
                   <option value="FAMILY_OBSERVER">Family Observer (View Only)</option>
@@ -306,29 +297,29 @@ export const CaregiverPortal: React.FC<CaregiverPortalProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Mobile Number (E.164 for SMS Alerts)</label>
+                <label className="block font-bold mb-1" style={{ color: 'var(--cb-ink)' }}>Mobile Number (for SMS Alerts)</label>
                 <input
                   type="text"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded text-xs font-mono text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
+                  className="cb-input w-full px-3 py-2 text-xs tabular-nums"
                   required
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
               <button
                 type="button"
                 onClick={() => setIsAddOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
+                className="cb-btn-secondary px-4 py-2 text-xs font-bold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded shadow-2xs cursor-pointer"
+                className="cb-btn-primary px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {isSubmitting ? 'Enrolling...' : 'Confirm Enrollment'}
               </button>

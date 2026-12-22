@@ -128,14 +128,14 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
     const raw = carePlan.raw_source_text || '';
     if (!selectedSnippet || !raw.toLowerCase().includes(selectedSnippet.toLowerCase().trim())) {
       return (
-        <span className="text-slate-700 whitespace-pre-wrap">{raw}</span>
+        <span className="text-[#243d33] whitespace-pre-wrap">{raw}</span>
       );
     }
 
     const cleanSnippet = selectedSnippet.trim();
     const idx = raw.toLowerCase().indexOf(cleanSnippet.toLowerCase());
     if (idx === -1) {
-      return <span className="text-slate-700 whitespace-pre-wrap">{raw}</span>;
+      return <span className="text-[#243d33] whitespace-pre-wrap">{raw}</span>;
     }
 
     const before = raw.slice(0, idx);
@@ -143,7 +143,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
     const after = raw.slice(idx + cleanSnippet.length);
 
     return (
-      <span className="text-slate-700 whitespace-pre-wrap">
+      <span className="text-[#243d33] whitespace-pre-wrap">
         {before}
         <mark
           ref={highlightRef}
@@ -160,22 +160,22 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
     switch (status) {
       case 'HUMAN_VALIDATED':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-            <CheckCircle2 className="w-3 h-3 text-emerald-700" />
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-[#e6eee9] text-emerald-800 border border-[#b8cbc1]">
+            <CheckCircle2 className="w-3 h-3 text-[#065f46]" />
             Verified
           </span>
         );
       case 'FLAGGED_AMBIGUOUS':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-800 border border-slate-300">
-            <AlertTriangle className="w-3 h-3 text-slate-700" />
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-[#e6eee9] text-[#0d1f18] border border-[#b8cbc1]">
+            <AlertTriangle className="w-3 h-3 text-[#243d33]" />
             Needs Clarification
           </span>
         );
       case 'AI_GENERATED':
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-50 text-slate-600 border border-slate-200">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-[#f4f7f5] text-[#3b5349] border border-[#d2e0d9]">
             <FileText className="w-3 h-3 text-slate-400" />
             Draft Extraction
           </span>
@@ -217,23 +217,23 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-emerald-800 text-white px-4 py-2.5 rounded-lg shadow-lg text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <div className="fixed bottom-6 right-6 z-50 bg-emerald-800 text-white px-4 py-2.5 rounded-none shadow-lg text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
           <Check className="w-4 h-4 text-emerald-200" />
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* Top Banner: Clinical Safety Audit Scorecard (Taste-Skill App Archetype) */}
-      <div className="bg-white rounded-lg border border-slate-200 p-6 shadow-2xs">
+      <div className="bg-white rounded-none border border-[#d2e0d9] p-6 ">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-1.5">
-            <span className="text-[11px] font-mono tracking-wider uppercase text-emerald-700 font-semibold block">
+            <span className="text-[11px] font-mono tracking-wider uppercase text-[#065f46] font-semibold block">
               Human-in-the-Loop Validation Workspace
             </span>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-[#0d1f18]">
               Clinical Verification &amp; Ambiguity Clearance
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 max-w-2xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#3b5349] max-w-2xl leading-relaxed">
               Every extracted medication, dosage, and task must be confirmed by the clinical staff or caregiver before entering active adherence tracking.
             </p>
           </div>
@@ -241,22 +241,22 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
           {/* KPI Strip & Fast Batch Actions */}
           <div className="flex flex-wrap items-center gap-3">
             {/* Divided KPI Strip (Taste-Skill: Group, don't box) */}
-            <div className="flex items-center divide-x divide-slate-200 bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs shadow-2xs">
+            <div className="flex items-center divide-x divide-slate-200 bg-[#f4f7f5] border border-[#d2e0d9] rounded-none p-2.5 text-xs ">
               <div className="px-3.5 text-center">
-                <span className="block text-[10px] uppercase font-bold tracking-wider text-slate-500">Safety Score</span>
-                <span className="text-lg font-bold text-emerald-700 tabular-nums">
+                <span className="block text-[10px] uppercase font-bold tracking-wider text-[#4b6359]">Safety Score</span>
+                <span className="text-lg font-bold text-[#065f46] tabular-nums">
                   {safetyAudit.safety_score}%
                 </span>
               </div>
               <div className="px-3.5 text-center">
-                <span className="block text-[10px] uppercase font-bold tracking-wider text-slate-500">Open Flags</span>
-                <span className="text-lg font-bold text-slate-800 tabular-nums">
+                <span className="block text-[10px] uppercase font-bold tracking-wider text-[#4b6359]">Open Flags</span>
+                <span className="text-lg font-bold text-[#0d1f18] tabular-nums">
                   {safetyAudit.ambiguities_count}
                 </span>
               </div>
               <div className="px-3.5 text-center">
-                <span className="block text-[10px] uppercase font-bold tracking-wider text-slate-500">Verified</span>
-                <span className="text-lg font-bold text-slate-800 tabular-nums">
+                <span className="block text-[10px] uppercase font-bold tracking-wider text-[#4b6359]">Verified</span>
+                <span className="text-lg font-bold text-[#0d1f18] tabular-nums">
                   {totalVerified} <span className="text-xs font-normal text-slate-400">/ {totalItems}</span>
                 </span>
               </div>
@@ -268,17 +268,17 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                 type="button"
                 onClick={handleConfirmAll}
                 disabled={isConfirmingAll || totalVerified === totalItems}
-                className="tactile-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-slate-700 bg-white hover:bg-emerald-50/50 border border-slate-300 rounded-md transition shadow-2xs disabled:opacity-50 cursor-pointer"
+                className="tactile-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-[#243d33] bg-white hover:bg-[#e6eee9] border border-[#b8cbc1] rounded-md transition  disabled:opacity-50 cursor-pointer"
                 title="Verify all pending items in one click"
               >
-                <Check className="w-3.5 h-3.5 text-emerald-700" />
+                <Check className="w-3.5 h-3.5 text-[#065f46]" />
                 <span>Confirm All Drafts</span>
               </button>
 
               <button
                 type="button"
                 onClick={onProceedToCarePlan}
-                className="tactile-btn inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition shadow-xs cursor-pointer"
+                className="tactile-btn inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold cb-btn-primary rounded-md transition  cursor-pointer"
               >
                 <span>View Care Plan</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -293,7 +293,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
         {/* Left Column: Category Switcher, Filter & Items List (8 cols) */}
         <div className="lg:col-span-8 space-y-4">
           {/* Controls Bar: Category Tabs + Search + Filter */}
-          <div className="bg-white rounded-lg border border-slate-200 p-3 shadow-2xs space-y-3">
+          <div className="bg-white rounded-none border border-[#d2e0d9] p-3  space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               {/* Category Tabs */}
               <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
@@ -302,8 +302,8 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                   onClick={() => setActiveCategory('medications')}
                   className={`tactile-btn flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded transition cursor-pointer ${
                     activeCategory === 'medications'
-                      ? 'bg-emerald-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-emerald-50/50'
+                      ? 'bg-[#0c2920] text-[#f4f7f5] '
+                      : 'text-[#3b5349] hover:text-[#0d1f18] hover:bg-[#e6eee9]'
                   }`}
                 >
                   <Pill className="w-3.5 h-3.5" />
@@ -315,8 +315,8 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                   onClick={() => setActiveCategory('appointments')}
                   className={`tactile-btn flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded transition cursor-pointer ${
                     activeCategory === 'appointments'
-                      ? 'bg-emerald-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-emerald-50/50'
+                      ? 'bg-[#0c2920] text-[#f4f7f5] '
+                      : 'text-[#3b5349] hover:text-[#0d1f18] hover:bg-[#e6eee9]'
                   }`}
                 >
                   <Calendar className="w-3.5 h-3.5" />
@@ -328,8 +328,8 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                   onClick={() => setActiveCategory('tasks')}
                   className={`tactile-btn flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded transition cursor-pointer ${
                     activeCategory === 'tasks'
-                      ? 'bg-emerald-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-emerald-50/50'
+                      ? 'bg-[#0c2920] text-[#f4f7f5] '
+                      : 'text-[#3b5349] hover:text-[#0d1f18] hover:bg-[#e6eee9]'
                   }`}
                 >
                   <ListTodo className="w-3.5 h-3.5" />
@@ -338,12 +338,12 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
               </div>
 
               {/* Status Filter Segment */}
-              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded text-xs font-medium self-start sm:self-auto">
+              <div className="flex items-center gap-1 bg-[#e6eee9] p-1 rounded text-xs font-medium self-start sm:self-auto">
                 <button
                   type="button"
                   onClick={() => setStatusFilter('ALL')}
                   className={`px-2 py-0.5 rounded text-[11px] font-semibold transition cursor-pointer ${
-                    statusFilter === 'ALL' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                    statusFilter === 'ALL' ? 'bg-white text-[#0d1f18] ' : 'text-[#4b6359] hover:text-[#0d1f18]'
                   }`}
                 >
                   All
@@ -352,7 +352,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                   type="button"
                   onClick={() => setStatusFilter('FLAGGED')}
                   className={`px-2 py-0.5 rounded text-[11px] font-semibold transition cursor-pointer ${
-                    statusFilter === 'FLAGGED' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                    statusFilter === 'FLAGGED' ? 'bg-white text-[#0d1f18] ' : 'text-[#4b6359] hover:text-[#0d1f18]'
                   }`}
                 >
                   Needs Review
@@ -361,7 +361,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                   type="button"
                   onClick={() => setStatusFilter('VALIDATED')}
                   className={`px-2 py-0.5 rounded text-[11px] font-semibold transition cursor-pointer ${
-                    statusFilter === 'VALIDATED' ? 'bg-white text-emerald-800 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                    statusFilter === 'VALIDATED' ? 'bg-white text-emerald-800 ' : 'text-[#4b6359] hover:text-[#0d1f18]'
                   }`}
                 >
                   Verified
@@ -377,13 +377,13 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                 placeholder="Quick search clinical entries..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-emerald-600 focus:bg-white transition"
+                className="w-full pl-9 pr-3 py-1.5 bg-[#f4f7f5] border border-[#d2e0d9] rounded text-xs text-[#0d1f18] placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-emerald-600 focus:bg-white transition"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  className="absolute right-2.5 top-2 text-slate-400 hover:text-[#3b5349] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -405,46 +405,46 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                     <div 
                       key={med.id} 
                       onClick={() => selectItemForGrounding(med.id, med.source_snippet)}
-                      className={`bg-white rounded-lg border p-4 transition duration-150 shadow-2xs cursor-pointer ${
+                      className={`bg-white rounded-none border p-4 transition duration-150  cursor-pointer ${
                         isSelected
-                          ? 'border-emerald-600 ring-2 ring-emerald-600/20 bg-emerald-50/10'
+                          ? 'border-emerald-600 ring-2 ring-emerald-600/20 bg-[#e6eee9]/10'
                           : isFlagged
-                          ? 'border-slate-400 bg-slate-50/40 hover:border-slate-500'
-                          : 'border-slate-200 hover:border-emerald-300'
+                          ? 'border-slate-400 bg-[#f4f7f5]/40 hover:border-slate-500'
+                          : 'border-[#d2e0d9] hover:border-emerald-300'
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                         <div className="space-y-1.5 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-sm font-bold text-slate-900">{med.name}</h3>
-                            <span className="px-2 py-0.5 rounded font-mono text-[11px] font-semibold bg-slate-100 text-slate-800 border border-slate-200 tabular-nums">
+                            <h3 className="text-sm font-bold text-[#0d1f18]">{med.name}</h3>
+                            <span className="px-2 py-0.5 rounded font-mono text-[11px] font-semibold bg-[#e6eee9] text-[#0d1f18] border border-[#d2e0d9] tabular-nums">
                               {med.dosage}
                             </span>
                             {renderBadge(med.validation_status)}
                             {isSelected && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#065f46] bg-[#e6eee9] px-1.5 py-0.5 rounded border border-[#b8cbc1]">
                                 <ExternalLink className="w-2.5 h-2.5" />
                                 Inspecting Source
                               </span>
                             )}
                           </div>
 
-                          <div className="text-xs text-slate-600 flex items-center gap-2.5 flex-wrap">
-                            <span className="flex items-center gap-1 font-medium text-slate-700">
+                          <div className="text-xs text-[#3b5349] flex items-center gap-2.5 flex-wrap">
+                            <span className="flex items-center gap-1 font-medium text-[#243d33]">
                               <Clock className="w-3 h-3 text-slate-400" />
                               {med.frequency}
                             </span>
                             <span className="text-slate-300">&bull;</span>
-                            <span>Route: <strong className="text-slate-700">{med.route}</strong></span>
+                            <span>Route: <strong className="text-[#243d33]">{med.route}</strong></span>
                             {med.is_prn && (
-                              <span className="text-emerald-800 font-semibold bg-emerald-50 px-1.5 py-0.2 rounded text-[10px] border border-emerald-200">
+                              <span className="text-emerald-800 font-semibold bg-[#e6eee9] px-1.5 py-0.2 rounded text-[10px] border border-[#b8cbc1]">
                                 PRN (As Needed)
                               </span>
                             )}
                           </div>
 
                           {med.special_instructions && (
-                            <p className="text-xs text-slate-600 bg-slate-50 p-2 rounded border border-slate-200/80 leading-relaxed">
+                            <p className="text-xs text-[#3b5349] bg-[#f4f7f5] p-2 rounded border border-[#d2e0d9]/80 leading-relaxed">
                               <strong>Clinical Instructions:</strong> {med.special_instructions}
                             </p>
                           )}
@@ -460,7 +460,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                               type="button"
                               onClick={() => selectItemForGrounding(med.id, med.source_snippet)}
                               className={`tactile-btn p-1.5 rounded transition cursor-pointer ${
-                                isSelected ? 'bg-emerald-100 text-emerald-800' : 'text-slate-400 hover:text-emerald-700 hover:bg-emerald-50'
+                                isSelected ? 'bg-emerald-100 text-emerald-800' : 'text-slate-400 hover:text-[#065f46] hover:bg-[#e6eee9]'
                               }`}
                               title="Highlight verbatim citation in source document"
                             >
@@ -471,7 +471,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                           <button
                             type="button"
                             onClick={() => startEdit(med)}
-                            className="tactile-btn p-1.5 text-slate-400 hover:text-emerald-700 rounded hover:bg-emerald-50 transition cursor-pointer"
+                            className="tactile-btn p-1.5 text-slate-400 hover:text-[#065f46] rounded hover:bg-[#e6eee9] transition cursor-pointer"
                             title="Edit dosage or instructions"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -481,7 +481,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                             <button
                               type="button"
                               onClick={() => onValidateItem('medication', med.id, 'HUMAN_VALIDATED')}
-                              className="tactile-btn px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold shadow-2xs transition cursor-pointer inline-flex items-center gap-1"
+                              className="tactile-btn px-3 py-1 cb-btn-primary rounded text-xs font-semibold  transition cursor-pointer inline-flex items-center gap-1"
                             >
                               <Check className="w-3 h-3" />
                               <span>Confirm</span>
@@ -490,7 +490,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                             <button
                               type="button"
                               onClick={() => onValidateItem('medication', med.id, 'FLAGGED_AMBIGUOUS', undefined, "Marked for doctor inquiry")}
-                              className="tactile-btn px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-medium transition cursor-pointer"
+                              className="tactile-btn px-2.5 py-1 bg-[#e6eee9] hover:bg-slate-200 text-[#243d33] rounded text-xs font-medium transition cursor-pointer"
                             >
                               Flag
                             </button>
@@ -500,56 +500,56 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
 
                       {/* Flag Warning Card */}
                       {isFlagged && med.clarification_note && (
-                        <div className="mt-3 p-3 bg-slate-100 border border-slate-300 rounded text-xs space-y-1">
-                          <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                            <AlertTriangle className="w-3.5 h-3.5 text-slate-800" />
+                        <div className="mt-3 p-3 bg-[#e6eee9] border border-[#b8cbc1] rounded text-xs space-y-1">
+                          <div className="font-bold text-[#0d1f18] flex items-center gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5 text-[#0d1f18]" />
                             <span>Clinical Verification Notice:</span>
                           </div>
-                          <p className="text-slate-700">{med.clarification_note}</p>
+                          <p className="text-[#243d33]">{med.clarification_note}</p>
                         </div>
                       )}
 
                       {/* Inline Edit Form */}
                       {isEditing && (
                         <div 
-                          className="mt-3 pt-3 border-t border-slate-200 space-y-3"
+                          className="mt-3 pt-3 border-t border-[#d2e0d9] space-y-3"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                             <div>
-                              <label className="block font-semibold text-slate-700 mb-1">Medication Name</label>
+                              <label className="block font-semibold text-[#243d33] mb-1">Medication Name</label>
                               <input
                                 type="text"
                                 value={editForm.name || ''}
                                 onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                                className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
+                                className="w-full px-2.5 py-1.5 border border-[#b8cbc1] rounded text-xs text-[#0d1f18] focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
                               />
                             </div>
                             <div>
-                              <label className="block font-semibold text-slate-700 mb-1">Dosage / Strength</label>
+                              <label className="block font-semibold text-[#243d33] mb-1">Dosage / Strength</label>
                               <input
                                 type="text"
                                 value={editForm.dosage || ''}
                                 onChange={(e) => setEditForm({ ...editForm, dosage: e.target.value })}
-                                className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
+                                className="w-full px-2.5 py-1.5 border border-[#b8cbc1] rounded text-xs text-[#0d1f18] focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
                               />
                             </div>
                             <div>
-                              <label className="block font-semibold text-slate-700 mb-1">Frequency</label>
+                              <label className="block font-semibold text-[#243d33] mb-1">Frequency</label>
                               <input
                                 type="text"
                                 value={editForm.frequency || ''}
                                 onChange={(e) => setEditForm({ ...editForm, frequency: e.target.value })}
-                                className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
+                                className="w-full px-2.5 py-1.5 border border-[#b8cbc1] rounded text-xs text-[#0d1f18] focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
                               />
                             </div>
                             <div>
-                              <label className="block font-semibold text-slate-700 mb-1">Route</label>
+                              <label className="block font-semibold text-[#243d33] mb-1">Route</label>
                               <input
                                 type="text"
                                 value={editForm.route || ''}
                                 onChange={(e) => setEditForm({ ...editForm, route: e.target.value })}
-                                className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
+                                className="w-full px-2.5 py-1.5 border border-[#b8cbc1] rounded text-xs text-[#0d1f18] focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
                               />
                             </div>
                           </div>
@@ -557,14 +557,14 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                             <button
                               type="button"
                               onClick={cancelEdit}
-                              className="tactile-btn px-3 py-1 bg-slate-100 text-slate-600 rounded text-xs font-semibold hover:bg-slate-200 cursor-pointer"
+                              className="tactile-btn px-3 py-1 bg-[#e6eee9] text-[#3b5349] rounded text-xs font-semibold hover:bg-slate-200 cursor-pointer"
                             >
                               Cancel
                             </button>
                             <button
                               type="button"
                               onClick={() => saveEdit('medication')}
-                              className="tactile-btn px-3 py-1 bg-emerald-600 text-white rounded text-xs font-semibold hover:bg-emerald-700 cursor-pointer"
+                              className="tactile-btn px-3 py-1 bg-[#0c2920] text-[#f4f7f5] rounded text-xs font-semibold hover:bg-emerald-700 cursor-pointer"
                             >
                               Save &amp; Confirm
                             </button>
@@ -575,7 +575,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                   );
                 })
               ) : (
-                <div className="p-8 text-center bg-white rounded-lg border border-slate-200 text-slate-500 text-xs">
+                <div className="p-8 text-center bg-white rounded-none border border-[#d2e0d9] text-[#4b6359] text-xs">
                   No medications found matching your filter criteria.
                 </div>
               )
@@ -592,29 +592,29 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                     <div 
                       key={apt.id} 
                       onClick={() => selectItemForGrounding(apt.id, apt.source_snippet)}
-                      className={`bg-white rounded-lg border p-4 transition duration-150 shadow-2xs cursor-pointer ${
+                      className={`bg-white rounded-none border p-4 transition duration-150  cursor-pointer ${
                         isSelected 
-                          ? 'border-emerald-600 ring-2 ring-emerald-600/20 bg-emerald-50/10' 
+                          ? 'border-emerald-600 ring-2 ring-emerald-600/20 bg-[#e6eee9]/10' 
                           : isFlagged 
-                          ? 'border-slate-400 bg-slate-50/40 hover:border-slate-500' 
-                          : 'border-slate-200 hover:border-emerald-300'
+                          ? 'border-slate-400 bg-[#f4f7f5]/40 hover:border-slate-500' 
+                          : 'border-[#d2e0d9] hover:border-emerald-300'
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                         <div className="space-y-1.5 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-sm font-bold text-slate-900">{apt.provider_name}</h3>
+                            <h3 className="text-sm font-bold text-[#0d1f18]">{apt.provider_name}</h3>
                             {apt.specialty && (
-                              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+                              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-[#e6eee9] text-[#0d1f18] border border-[#d2e0d9]">
                                 {apt.specialty}
                               </span>
                             )}
                             {renderBadge(apt.validation_status)}
                           </div>
-                          <p className="text-xs text-slate-700 font-medium">
+                          <p className="text-xs text-[#243d33] font-medium">
                             Timeframe: <span className="text-emerald-800 font-semibold">{apt.timeframe_description}</span>
                           </p>
-                          <p className="text-xs text-slate-500 leading-relaxed">{apt.purpose}</p>
+                          <p className="text-xs text-[#4b6359] leading-relaxed">{apt.purpose}</p>
                         </div>
 
                         <div 
@@ -625,7 +625,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                             <button
                               type="button"
                               onClick={() => selectItemForGrounding(apt.id, apt.source_snippet)}
-                              className="tactile-btn p-1.5 text-slate-400 hover:text-emerald-700 rounded hover:bg-emerald-50 transition cursor-pointer"
+                              className="tactile-btn p-1.5 text-slate-400 hover:text-[#065f46] rounded hover:bg-[#e6eee9] transition cursor-pointer"
                               title="Show source text citation"
                             >
                               <Quote className="w-3.5 h-3.5" />
@@ -635,7 +635,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                             <button
                               type="button"
                               onClick={() => onValidateItem('appointment', apt.id, 'HUMAN_VALIDATED')}
-                              className="tactile-btn px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold shadow-2xs transition cursor-pointer"
+                              className="tactile-btn px-3 py-1 cb-btn-primary rounded text-xs font-semibold  transition cursor-pointer"
                             >
                               Confirm
                             </button>
@@ -643,7 +643,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                             <button
                               type="button"
                               onClick={() => onValidateItem('appointment', apt.id, 'FLAGGED_AMBIGUOUS')}
-                              className="tactile-btn px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-medium cursor-pointer"
+                              className="tactile-btn px-2.5 py-1 bg-[#e6eee9] hover:bg-slate-200 text-[#243d33] rounded text-xs font-medium cursor-pointer"
                             >
                               Flag
                             </button>
@@ -654,7 +654,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                   );
                 })
               ) : (
-                <div className="p-8 text-center bg-white rounded-lg border border-slate-200 text-slate-500 text-xs">
+                <div className="p-8 text-center bg-white rounded-none border border-[#d2e0d9] text-[#4b6359] text-xs">
                   No appointments found matching your filter criteria.
                 </div>
               )
@@ -671,25 +671,25 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                     <div 
                       key={task.id} 
                       onClick={() => selectItemForGrounding(task.id, task.source_snippet)}
-                      className={`bg-white rounded-lg border p-4 transition duration-150 shadow-2xs cursor-pointer ${
+                      className={`bg-white rounded-none border p-4 transition duration-150  cursor-pointer ${
                         isSelected 
-                          ? 'border-emerald-600 ring-2 ring-emerald-600/20 bg-emerald-50/10' 
+                          ? 'border-emerald-600 ring-2 ring-emerald-600/20 bg-[#e6eee9]/10' 
                           : isFlagged 
-                          ? 'border-slate-400 bg-slate-50/40 hover:border-slate-500' 
-                          : 'border-slate-200 hover:border-emerald-300'
+                          ? 'border-slate-400 bg-[#f4f7f5]/40 hover:border-slate-500' 
+                          : 'border-[#d2e0d9] hover:border-emerald-300'
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                         <div className="space-y-1.5 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-sm font-bold text-slate-900">{task.title}</h3>
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                            <h3 className="text-sm font-bold text-[#0d1f18]">{task.title}</h3>
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-[#e6eee9] text-[#243d33] border border-[#d2e0d9]">
                               {task.category}
                             </span>
                             {renderBadge(task.validation_status)}
                           </div>
-                          <p className="text-xs text-slate-600 leading-relaxed">{task.description}</p>
-                          <div className="text-[11px] text-slate-500 flex items-center gap-2.5">
+                          <p className="text-xs text-[#3b5349] leading-relaxed">{task.description}</p>
+                          <div className="text-[11px] text-[#4b6359] flex items-center gap-2.5">
                             <span>Frequency: <strong>{task.frequency}</strong></span>
                             <span className="text-slate-300">&bull;</span>
                             <span>Routine: <strong>{task.time_of_day}</strong></span>
@@ -704,7 +704,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                             <button
                               type="button"
                               onClick={() => selectItemForGrounding(task.id, task.source_snippet)}
-                              className="tactile-btn p-1.5 text-slate-400 hover:text-emerald-700 rounded hover:bg-emerald-50 transition cursor-pointer"
+                              className="tactile-btn p-1.5 text-slate-400 hover:text-[#065f46] rounded hover:bg-[#e6eee9] transition cursor-pointer"
                               title="Show source text citation"
                             >
                               <Quote className="w-3.5 h-3.5" />
@@ -714,7 +714,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                             <button
                               type="button"
                               onClick={() => onValidateItem('task', task.id, 'HUMAN_VALIDATED')}
-                              className="tactile-btn px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold shadow-2xs transition cursor-pointer"
+                              className="tactile-btn px-3 py-1 cb-btn-primary rounded text-xs font-semibold  transition cursor-pointer"
                             >
                               Confirm
                             </button>
@@ -722,7 +722,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                             <button
                               type="button"
                               onClick={() => onValidateItem('task', task.id, 'FLAGGED_AMBIGUOUS')}
-                              className="tactile-btn px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-medium cursor-pointer"
+                              className="tactile-btn px-2.5 py-1 bg-[#e6eee9] hover:bg-slate-200 text-[#243d33] rounded text-xs font-medium cursor-pointer"
                             >
                               Flag
                             </button>
@@ -733,7 +733,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                   );
                 })
               ) : (
-                <div className="p-8 text-center bg-white rounded-lg border border-slate-200 text-slate-500 text-xs">
+                <div className="p-8 text-center bg-white rounded-none border border-[#d2e0d9] text-[#4b6359] text-xs">
                   No tasks found matching your filter criteria.
                 </div>
               )
@@ -743,17 +743,17 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
 
         {/* Right Column: Source Provenance & Document Inspector (4 cols) */}
         <div className="lg:col-span-4 space-y-4">
-          <div className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs sticky top-20 space-y-4">
+          <div className="bg-white rounded-none border border-[#d2e0d9] p-5  sticky top-20 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
-                <Quote className="w-3.5 h-3.5 text-emerald-700" />
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#0d1f18] flex items-center gap-2">
+                <Quote className="w-3.5 h-3.5 text-[#065f46]" />
                 <span>Source Grounding Inspector</span>
               </h2>
               {selectedSnippet && (
                 <button
                   type="button"
                   onClick={() => { setSelectedSnippet(null); setSelectedItemId(null); }}
-                  className="text-slate-400 hover:text-slate-700 text-xs font-medium cursor-pointer"
+                  className="text-slate-400 hover:text-[#243d33] text-xs font-medium cursor-pointer"
                 >
                   Clear
                 </button>
@@ -761,22 +761,22 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
             </div>
 
             {selectedSnippet ? (
-              <div className="p-3 bg-emerald-50/50 border border-emerald-200 rounded-md text-xs space-y-2">
-                <div className="flex items-center justify-between text-slate-800 font-semibold text-[11px]">
+              <div className="p-3 bg-[#e6eee9] border border-[#b8cbc1] rounded-md text-xs space-y-2">
+                <div className="flex items-center justify-between text-[#0d1f18] font-semibold text-[11px]">
                   <span className="flex items-center gap-1.5 text-emerald-900 font-bold">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#065f46]" />
                     Verbatim Document Citation:
                   </span>
                 </div>
-                <blockquote className="font-mono text-[11px] text-slate-800 border-l-2 border-emerald-600 pl-2 leading-relaxed bg-white p-2 rounded border border-emerald-100">
+                <blockquote className="font-mono text-[11px] text-[#0d1f18] leading-relaxed bg-white p-2.5 border border-[#b8cbc1]">
                   "{selectedSnippet}"
                 </blockquote>
-                <p className="text-[10px] text-slate-500">
+                <p className="text-[10px] text-[#4b6359]">
                   Scrolled and highlighted in the original OCR text below.
                 </p>
               </div>
             ) : (
-              <p className="text-xs text-slate-500 leading-relaxed bg-slate-50 p-3 rounded border border-slate-200">
+              <p className="text-xs text-[#4b6359] leading-relaxed bg-[#f4f7f5] p-3 rounded border border-[#d2e0d9]">
                 Click any medication card or quotation icon on the left to verify its exact source grounding in the scanned document.
               </p>
             )}
@@ -787,7 +787,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                   Scanned Document Preview
                 </span>
-                <div className="rounded border border-slate-200 overflow-hidden bg-slate-100 max-h-48 flex items-center justify-center">
+                <div className="rounded border border-[#d2e0d9] overflow-hidden bg-[#e6eee9] max-h-48 flex items-center justify-center">
                   <img 
                     src={documentImageUrl} 
                     alt="Prescription Thumbnail" 
@@ -799,7 +799,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
 
             {/* Document Text Pane with Live Highlight */}
             <div className="pt-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#243d33] mb-2">
                 <span className="flex items-center gap-1.5">
                   <FileText className="w-3.5 h-3.5 text-slate-400" />
                   <span>Original Document Text</span>
@@ -808,7 +808,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
               </div>
               <div 
                 ref={documentTextRef}
-                className="max-h-96 overflow-y-auto p-3 bg-slate-50 rounded border border-slate-200 text-[11px] font-mono leading-relaxed text-slate-800"
+                className="max-h-96 overflow-y-auto p-3 bg-[#f4f7f5] rounded border border-[#d2e0d9] text-[11px] font-mono leading-relaxed text-[#0d1f18]"
               >
                 {renderDocumentWithHighlight()}
               </div>

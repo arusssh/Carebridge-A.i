@@ -1,21 +1,15 @@
-import React, { useState } from 'react';
-import { 
-  CheckCircle2, 
-  Circle, 
-  Clock, 
-  Sun, 
-  Sunset, 
-  Moon, 
-  Activity, 
-  Pill, 
-  CheckSquare, 
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  CheckCircle2,
+  Circle,
+  Sun,
+  Sunset,
+  Moon,
+  Activity,
   TrendingUp,
-  AlertCircle,
-  Sparkles,
-  RotateCcw,
   Check
 } from 'lucide-react';
-import { CarePlan, CareTaskItem, AdherenceStats, TaskStatus, TimeOfDay } from '../types';
+import { CarePlan, CareTaskItem, AdherenceStats, TaskStatus } from '../types';
 
 interface TaskTrackerProps {
   carePlan: CarePlan;
@@ -29,14 +23,21 @@ export const TaskTracker: React.FC<TaskTrackerProps> = ({
   onUpdateTaskStatus
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'COMPLETED'>('ALL');
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
   const [isBatchProcessing, setIsBatchProcessing] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 3000);
   };
 
   const handleToggle = async (task: CareTaskItem) => {
@@ -62,7 +63,7 @@ export const TaskTracker: React.FC<TaskTrackerProps> = ({
       for (const t of morningPending) {
         await onUpdateTaskStatus(t.id, 'COMPLETED');
       }
-      showToast('All morning protocol tasks completed!');
+      showToast('All morning protocol tasks completed.');
     } finally {
       setIsBatchProcessing(false);
     }
@@ -77,203 +78,135 @@ export const TaskTracker: React.FC<TaskTrackerProps> = ({
     { id: 'DIET_LIFESTYLE', label: 'Diet & Lifestyle' }
   ];
 
-  const filteredTasks = carePlan.tasks.filter((t) => {
-    if (selectedCategory !== 'ALL' && t.category !== selectedCategory) return false;
-    if (statusFilter === 'PENDING') return t.status !== 'COMPLETED';
-    if (statusFilter === 'COMPLETED') return t.status === 'COMPLETED';
-    return true;
-  });
+  const filteredTasks = carePlan.tasks.filter((t) =>
+    selectedCategory === 'ALL' ? true : t.category === selectedCategory
+  );
 
   const morningTasks = filteredTasks.filter((t) => t.time_of_day === 'MORNING');
   const afternoonTasks = filteredTasks.filter((t) => t.time_of_day === 'AFTERNOON');
   const eveningTasks = filteredTasks.filter((t) => t.time_of_day === 'EVENING' || t.time_of_day === 'BEDTIME');
   const prnTasks = filteredTasks.filter((t) => t.time_of_day === 'AS_NEEDED' || t.time_of_day === 'SPECIFIC_TIME');
 
-  // Adherence evaluation
-  const rate = adherence.adherence_rate;
-  const adherenceLabel = rate >= 80 
-    ? 'Optimal Adherence' 
-    : rate >= 50 
-    ? 'Protocol In Progress' 
+  const rate = Math.max(0, Math.min(100, Math.round(adherence.adherence_rate || 0)));
+  const adherenceLabel = rate >= 80
+    ? 'Optimal Adherence'
+    : rate >= 50
+    ? 'Protocol In Progress'
     : 'Action Required';
 
+  const sections = [
+    { title: 'Morning Routine', window: 'Scheduled 07:00 – 10:00', icon: Sun, items: morningTasks },
+    { title: 'Afternoon Routine', window: 'Scheduled 12:00 – 15:00', icon: Sunset, items: afternoonTasks },
+    { title: 'Evening & Bedtime Routine', window: 'Scheduled 18:00 – 21:00', icon: Moon, items: eveningTasks },
+    { title: 'As-Needed & Milestone Tasks', window: 'Take or perform per clinical indication', icon: Activity, items: prnTasks }
+  ];
+
   return (
-    <div className="max-w-5xl mx-auto py-8 px-4 sm:px-6 space-y-8">
-      {/* Toast */}
+    <div className="max-w-5xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-emerald-800 text-white px-4 py-2.5 rounded-lg shadow-lg text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <Check className="w-4 h-4 text-emerald-200" />
+        <div
+          className="fixed bottom-6 right-6 z-50 px-4 py-2.5 text-xs font-bold flex items-center gap-2 cb-motif-btn"
+          style={{ backgroundColor: 'var(--cb-forest)', color: '#f4f7f5' }}
+        >
+          <Check className="w-4 h-4" style={{ color: '#34d399' }} />
           <span>{toastMessage}</span>
         </div>
       )}
 
-      {/* Adherence Overview Bar */}
-      <div className="bg-white rounded-lg border border-slate-200 p-6 sm:p-8 shadow-2xs space-y-6">
+      {/* Adherence Overview Panel */}
+      <div className="cb-panel p-6 sm:p-8 space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-emerald-700 text-xs font-semibold uppercase tracking-wider">
-              <TrendingUp className="w-4 h-4 text-emerald-700" />
-              <span>Clinical Compliance &amp; Protocol Adherence</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-              Daily Care Tasks &amp; Protocol Checklist
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight" style={{ color: 'var(--cb-ink)' }}>
+              Daily Care Checklist
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-xl">
-              Track prescribed medication administrations, vitals monitoring, and daily recovery routines. Check off items as completed to maintain active clinical synchronization.
+            <p className="text-sm leading-relaxed max-w-xl" style={{ color: 'var(--cb-muted)' }}>
+              Track prescribed medication administrations, vitals monitoring, and daily recovery routines across your schedule.
             </p>
           </div>
 
-          {/* Adherence Ring & Divided Stats (Taste-Skill App Archetype) */}
-          <div className="flex items-center gap-5 shrink-0 bg-slate-50 p-4 rounded-lg border border-slate-200 shadow-2xs">
-            <div className="relative w-16 h-16 flex items-center justify-center">
-              <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
-                <path
-                  className="text-slate-200"
-                  strokeWidth="3.5"
-                  stroke="currentColor"
-                  fill="none"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <path
-                  className="text-emerald-600 transition-all duration-700 ease-out"
-                  strokeDasharray={`${adherence.adherence_rate}, 100`}
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                  stroke="currentColor"
-                  fill="none"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-              </svg>
-              <div className="absolute text-center">
-                <span className="text-sm font-bold text-slate-900 tabular-nums">{adherence.adherence_rate}%</span>
-              </div>
-            </div>
-
-            <div className="space-y-1 text-xs">
-              <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200">
-                {adherenceLabel}
+          {/* Numeric Adherence Summary Block (flat tonal tile matching Landing) */}
+          <div
+            className="p-5 flex items-center gap-5 shrink-0"
+            style={{ backgroundColor: 'var(--cb-forest)', color: '#f4f7f5' }}
+          >
+            <div>
+              <span className="text-3xl font-extrabold tabular-nums block leading-none" style={{ color: '#34d399' }}>
+                {rate}%
               </span>
-              <div className="font-bold text-slate-900 tabular-nums">
-                {adherence.completed_tasks} of {adherence.total_tasks} Tasks Logged
+              <span className="text-xs font-semibold block mt-1" style={{ color: '#cde2d8' }}>
+                Completed
+              </span>
+            </div>
+            <div className="space-y-1 text-xs pl-5 border-l" style={{ borderColor: 'var(--cb-forest-mid)' }}>
+              <span className="font-bold block text-white">{adherenceLabel}</span>
+              <div className="tabular-nums" style={{ color: '#cde2d8' }}>
+                {adherence.completed_tasks} of {adherence.total_tasks} tasks logged
               </div>
-              <p className="text-slate-500 tabular-nums text-[11px]">
+              <div className="tabular-nums" style={{ color: '#a8c6b8' }}>
                 {adherence.pending_tasks} remaining today
-              </p>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Filter Controls Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-100">
-          {/* Category Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-            {categories.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setSelectedCategory(c.id)}
-                className={`tactile-btn px-3 py-1.5 text-xs font-semibold rounded whitespace-nowrap transition cursor-pointer ${
-                  selectedCategory === c.id
-                    ? 'bg-emerald-600 text-white shadow-2xs'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                }`}
-              >
-                {c.label}
-              </button>
-            ))}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {categories.map((c) => {
+              const active = selectedCategory === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setSelectedCategory(c.id)}
+                  className={`px-3 py-1.5 text-xs font-bold whitespace-nowrap cursor-pointer ${
+                    active ? 'cb-btn-primary' : 'cb-btn-secondary'
+                  }`}
+                >
+                  {c.label}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Quick Batch Action */}
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={handleCompleteAllMorning}
-              disabled={isBatchProcessing}
-              className="tactile-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-emerald-50/50 text-slate-700 border border-slate-300 rounded text-xs font-semibold shadow-2xs transition disabled:opacity-50 cursor-pointer"
-            >
-              <Check className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Complete Morning Routine</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleCompleteAllMorning}
+            disabled={isBatchProcessing}
+            className="cb-btn-accent tactile-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold disabled:opacity-50 cursor-pointer self-start sm:self-auto shrink-0"
+          >
+            <TrendingUp className="w-3.5 h-3.5" />
+            <span>Complete Morning Routine</span>
+          </button>
         </div>
       </div>
 
-      {/* Task List Grouped by Time of Day */}
+      {/* Task Groups */}
       <div className="space-y-6">
-        {/* Morning Block */}
-        {morningTasks.length > 0 && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <Sun className="w-4 h-4 text-emerald-700" />
-                <span>Morning Routine ({morningTasks.length})</span>
+        {sections.map((section) => {
+          if (section.items.length === 0) return null;
+          const Icon = section.icon;
+          return (
+            <div key={section.title} className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--cb-ink)' }}>
+                  <Icon className="w-4 h-4" style={{ color: 'var(--cb-accent-text)' }} />
+                  <span>{section.title} ({section.items.length})</span>
+                </h2>
+                <span className="text-xs font-medium" style={{ color: 'var(--cb-muted)' }}>{section.window}</span>
               </div>
-              <span className="text-xs text-slate-500 font-medium">Scheduled 07:00 – 10:00</span>
-            </div>
-            <div className="space-y-2.5">
-              {morningTasks.map((t) => (
-                <TaskCard key={t.id} task={t} onToggle={handleToggle} isUpdating={completingTaskId === t.id} />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Afternoon Block */}
-        {afternoonTasks.length > 0 && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <Sunset className="w-4 h-4 text-emerald-700" />
-                <span>Afternoon Routine ({afternoonTasks.length})</span>
+              <div className="space-y-2">
+                {section.items.map((t) => (
+                  <TaskCard key={t.id} task={t} onToggle={handleToggle} isUpdating={completingTaskId === t.id} />
+                ))}
               </div>
-              <span className="text-xs text-slate-500 font-medium">Scheduled 12:00 – 15:00</span>
             </div>
-            <div className="space-y-2.5">
-              {afternoonTasks.map((t) => (
-                <TaskCard key={t.id} task={t} onToggle={handleToggle} isUpdating={completingTaskId === t.id} />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Evening / Bedtime Block */}
-        {eveningTasks.length > 0 && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <Moon className="w-4 h-4 text-emerald-700" />
-                <span>Evening &amp; Bedtime Routine ({eveningTasks.length})</span>
-              </div>
-              <span className="text-xs text-slate-500 font-medium">Scheduled 18:00 – 21:00</span>
-            </div>
-            <div className="space-y-2.5">
-              {eveningTasks.map((t) => (
-                <TaskCard key={t.id} task={t} onToggle={handleToggle} isUpdating={completingTaskId === t.id} />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* As Needed (PRN) Block */}
-        {prnTasks.length > 0 && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <Activity className="w-4 h-4 text-emerald-700" />
-                <span>As-Needed &amp; Milestone Tasks ({prnTasks.length})</span>
-              </div>
-              <span className="text-xs text-slate-500 font-medium">Take or perform per clinical indication</span>
-            </div>
-            <div className="space-y-2.5">
-              {prnTasks.map((t) => (
-                <TaskCard key={t.id} task={t} onToggle={handleToggle} isUpdating={completingTaskId === t.id} />
-              ))}
-            </div>
-          </div>
-        )}
+          );
+        })}
 
         {filteredTasks.length === 0 && (
-          <div className="bg-white rounded-lg border border-slate-200 p-8 text-center text-xs text-slate-500">
+          <div className="cb-panel p-8 text-center text-sm" style={{ color: 'var(--cb-muted)' }}>
             No tasks match your selected category filter.
           </div>
         )}
@@ -290,52 +223,53 @@ const TaskCard: React.FC<{
   const isDone = task.status === 'COMPLETED';
 
   return (
-    <div
+    <button
+      type="button"
       onClick={() => onToggle(task)}
-      className={`tactile-btn p-4 rounded-lg border transition cursor-pointer flex items-start gap-3.5 shadow-2xs select-none ${
-        isDone 
-          ? 'bg-emerald-50/20 border-slate-200 opacity-80' 
-          : 'bg-white hover:bg-emerald-50/20 border-slate-200 hover:border-emerald-300'
-      }`}
+      disabled={isUpdating}
+      className="w-full text-left p-4 transition-colors cursor-pointer disabled:opacity-60 flex items-start gap-3.5"
+      style={{
+        backgroundColor: isDone ? 'var(--cb-surface)' : '#ffffff',
+        border: `1px solid ${isDone ? '#b8cbc1' : 'var(--border-subtle)'}`
+      }}
     >
-      <button 
-        type="button"
-        disabled={isUpdating}
-        className="mt-0.5 shrink-0 focus:outline-hidden cursor-pointer"
-      >
+      <span className="mt-0.5 shrink-0">
         {isDone ? (
-          <CheckCircle2 className="w-5 h-5 text-emerald-700" />
+          <CheckCircle2 className="w-5 h-5" style={{ color: 'var(--cb-accent-text)' }} />
         ) : (
-          <Circle className="w-5 h-5 text-slate-300 hover:text-emerald-600 transition" />
+          <Circle className="w-5 h-5" style={{ color: '#8aa398' }} />
         )}
-      </button>
+      </span>
 
-      <div className="space-y-1 flex-1">
+      <div className="space-y-1 flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className={`text-sm font-bold ${isDone ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+          <span
+            className={`text-sm font-bold ${isDone ? 'line-through' : ''}`}
+            style={{ color: isDone ? 'var(--cb-muted)' : 'var(--cb-ink)' }}
+          >
             {task.title}
           </span>
-          <span className="px-2 py-0.5 rounded font-mono text-[10px] font-semibold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
-            {task.category}
+          <span className="cb-badge-neutral px-2 py-0.5 text-[11px] font-bold">
+            {task.category.replace(/_/g, ' ')}
           </span>
           {task.urgency === 'CRITICAL' && (
-            <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase bg-slate-800 text-white">
+            <span className="cb-badge-warn px-2 py-0.5 text-[11px] font-bold">
               Critical
             </span>
           )}
         </div>
-        <p className={`text-xs ${isDone ? 'line-through text-slate-400' : 'text-slate-600'} leading-relaxed`}>
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--cb-muted)' }}>
           {task.description}
         </p>
-        <div className="text-[11px] text-slate-400 flex items-center gap-2 tabular-nums">
-          <span>Frequency: <strong>{task.frequency}</strong></span>
+        <div className="text-xs flex items-center gap-2 tabular-nums" style={{ color: 'var(--cb-muted)' }}>
+          <span>Frequency: <strong style={{ color: 'var(--cb-ink)' }}>{task.frequency}</strong></span>
           {isDone && (
-            <span className="text-emerald-700 font-semibold flex items-center gap-1">
+            <span className="font-bold" style={{ color: 'var(--cb-accent-text)' }}>
               &bull; Completed
             </span>
           )}
         </div>
       </div>
-    </div>
+    </button>
   );
 };

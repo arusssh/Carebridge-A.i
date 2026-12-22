@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
-import { 
-  ShieldCheck, 
-  Lock, 
-  User, 
-  Hospital, 
-  ArrowRight, 
-  CheckCircle2, 
-  FileCheck 
+import {
+  ShieldCheck,
+  User,
+  Hospital,
+  ArrowRight,
+  ArrowLeft,
+  FileCheck
 } from 'lucide-react';
 import { AuthUser } from '../types';
 import { BrandLogo } from './BrandLogo';
@@ -20,7 +19,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
   const [name, setName] = useState<string>('');
   const [mrn, setMrn] = useState<string>('');
   const [role, setRole] = useState<'Patient' | 'Primary Caregiver' | 'Clinician'>('Patient');
-  const [facility, setFacility] = useState<string>('City Health System');
+  const [facility, setFacility] = useState<string>('KIET Campus Clinical Center');
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -34,7 +33,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
     const authUser: AuthUser = {
       name: name.trim(),
       mrn: cleanMrn,
-      role: role,
+      role,
       facility: facility.trim() || 'Regional Medical Center',
       loginTime: new Date().toISOString()
     };
@@ -42,181 +41,224 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
     onLogin(authUser);
   };
 
-  const handleQuickLogin = (demoName: string, demoRole: 'Patient' | 'Primary Caregiver' | 'Clinician', demoMrn: string) => {
+  const handleQuickLogin = (
+    demoName: string,
+    demoRole: 'Patient' | 'Primary Caregiver' | 'Clinician',
+    demoMrn: string
+  ) => {
     setName(demoName);
     setRole(demoRole);
     setMrn(demoMrn);
-    const authUser: AuthUser = {
+    onLogin({
       name: demoName,
       mrn: demoMrn,
       role: demoRole,
-      facility: 'City Health System',
+      facility: 'KIET Campus Clinical Center',
       loginTime: new Date().toISOString()
-    };
-    onLogin(authUser);
+    });
   };
 
   return (
-    <div className="min-h-screen bg-[#fcfdfc] flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
-      {onBackToLanding && (
-        <div className="sm:mx-auto sm:w-full sm:max-w-md px-4 mb-4">
-          <button
-            type="button"
-            onClick={onBackToLanding}
-            className="text-xs font-semibold text-emerald-800 hover:underline cursor-pointer"
-          >
-            &larr; Back to CareBridge overview
-          </button>
-        </div>
-      )}
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        {/* Brand Header */}
-        <div className="inline-flex items-center justify-center mb-4">
-          <BrandLogo variant="light" size="xl" showWordmark={false} knockoutColor="#fcfdfc" />
-        </div>
-        <h2 className="text-2xl font-bold tracking-tight text-slate-800">
-          CareBridge Clinical Access
-        </h2>
-        <p className="mt-1 text-xs text-slate-500">
-          Secure Medical Document Intake &amp; Discharge Coordination
-        </p>
-      </div>
+    <div className="min-h-[100svh] grid grid-cols-1 lg:grid-cols-12" style={{ backgroundColor: 'var(--cb-ground)' }}>
+      {/* Left Deep Forest Masthead — matches LandingPage world */}
+      <aside
+        className="lg:col-span-5 flex flex-col justify-between p-8 sm:p-12 lg:p-14"
+        style={{ backgroundColor: 'var(--cb-forest)', color: '#f4f7f5' }}
+      >
+        <div className="space-y-8">
+          <div className="flex items-center justify-between gap-4">
+            <BrandLogo variant="dark" size="md" knockoutColor="#0c2920" />
+            {onBackToLanding && (
+              <button
+                type="button"
+                onClick={onBackToLanding}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold cb-text-link bg-transparent border-0 p-0 cursor-pointer"
+                style={{ color: '#cde2d8' }}
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Overview</span>
+              </button>
+            )}
+          </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4">
-        <div className="bg-white py-8 px-6 shadow-sm border border-emerald-100 rounded-xl sm:px-8">
-          {error && (
-            <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-900 font-medium">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label htmlFor="fullname" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1">
-                Full Legal Name
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                  <User className="w-4 h-4" />
-                </div>
-                <input
-                  id="fullname"
-                  type="text"
-                  required
-                  placeholder="e.g. Arjun"
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    if (error) setError(null);
-                  }}
-                  className="block w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="mrn" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1">
-                Medical Record Number (MRN) / Access ID
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                  <FileCheck className="w-4 h-4" />
-                </div>
-                <input
-                  id="mrn"
-                  type="text"
-                  placeholder="e.g. MRN-94021 (or leave blank to auto-assign)"
-                  value={mrn}
-                  onChange={(e) => setMrn(e.target.value)}
-                  className="block w-full pl-9 pr-3 py-2 text-sm font-mono border border-slate-300 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1">
-                Clinical Access Role
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {(['Patient', 'Primary Caregiver', 'Clinician'] as const).map((r) => {
-                  const isSelected = role === r;
-                  return (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => setRole(r)}
-                      className={`py-2 px-2 text-xs font-semibold rounded-lg border transition text-center cursor-pointer ${
-                        isSelected
-                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50/50 hover:text-emerald-900'
-                      }`}
-                    >
-                      {r}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="facility" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1">
-                Hospital / Health System
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                  <Hospital className="w-4 h-4" />
-                </div>
-                <input
-                  id="facility"
-                  type="text"
-                  value={facility}
-                  onChange={(e) => setFacility(e.target.value)}
-                  className="block w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="w-full mt-2 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-sm cursor-pointer"
+          <div className="space-y-4 pt-4 lg:pt-12">
+            <h1
+              className="m-0 font-extrabold"
+              style={{
+                fontSize: 'clamp(2rem, 3.2vw, 3rem)',
+                lineHeight: 1.04,
+                letterSpacing: '-0.03em',
+                color: '#ffffff',
+                maxWidth: '14ch'
+              }}
             >
-              <span>Access Clinical Portal</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
+              CareBridge Clinical Access
+            </h1>
+            <p className="m-0 text-base leading-relaxed" style={{ color: '#cde2d8', maxWidth: '38ch' }}>
+              Sign in as a patient, family caregiver, or clinician to review decoded prescriptions, audit daily drug ceilings, and coordinate recovery.
+            </p>
+          </div>
+        </div>
 
-          {/* Quick Access Helper */}
-          <div className="mt-6 pt-5 border-t border-slate-100">
-            <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2 text-center">
-              Quick Demonstration Credentials
-            </span>
-            <div className="grid grid-cols-2 gap-2">
+        <div className="hidden lg:grid grid-cols-1 gap-3 pt-12">
+          <div className="p-4" style={{ backgroundColor: 'var(--cb-forest-mid)' }}>
+            <p className="m-0 text-sm font-bold text-white">Indian Pharmacopoeia Grounding Guard</p>
+            <p className="m-0 text-sm mt-1" style={{ color: '#cde2d8' }}>
+              Cumulative dosing checked against safe daily limits before confirmation.
+            </p>
+          </div>
+          <div className="p-4" style={{ backgroundColor: 'var(--cb-forest-mid)' }}>
+            <p className="m-0 text-sm font-bold text-white">Source Provenance Always Visible</p>
+            <p className="m-0 text-sm mt-1" style={{ color: '#cde2d8' }}>
+              Every extracted medicine stays pinned beside the original prescription snippet.
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      {/* Right Mineral Form Surface */}
+      <main className="lg:col-span-7 flex flex-col justify-center p-6 sm:p-12 lg:p-16">
+        <div className="w-full max-w-lg mx-auto space-y-6">
+          <div className="space-y-1">
+            <h2 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--cb-ink)' }}>
+              Enter your workspace
+            </h2>
+            <p className="text-sm" style={{ color: 'var(--cb-muted)' }}>
+              Select your access role and medical record ID, or launch with a demonstration account.
+            </p>
+          </div>
+
+          <div className="cb-panel p-6 sm:p-8 space-y-5">
+            {error && (
+              <div className="cb-badge-warn p-3 text-sm font-semibold">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="fullname" className="block text-sm font-bold mb-1.5" style={{ color: 'var(--cb-ink)' }}>
+                  Full Legal Name
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none" style={{ color: 'var(--cb-muted)' }}>
+                    <User className="w-4 h-4" />
+                  </div>
+                  <input
+                    id="fullname"
+                    type="text"
+                    required
+                    placeholder="e.g. Arjun"
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    className="cb-input block w-full pl-9 pr-3 py-2.5 text-sm placeholder-[#6d857b]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="mrn" className="block text-sm font-bold mb-1.5" style={{ color: 'var(--cb-ink)' }}>
+                  Medical Record Number (MRN)
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none" style={{ color: 'var(--cb-muted)' }}>
+                    <FileCheck className="w-4 h-4" />
+                  </div>
+                  <input
+                    id="mrn"
+                    type="text"
+                    placeholder="e.g. MRN-48201 (auto-assigned if blank)"
+                    value={mrn}
+                    onChange={(e) => setMrn(e.target.value)}
+                    className="cb-input block w-full pl-9 pr-3 py-2.5 text-sm tabular-nums placeholder-[#6d857b]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-sm font-bold mb-1.5" style={{ color: 'var(--cb-ink)' }}>
+                  Clinical Access Role
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['Patient', 'Primary Caregiver', 'Clinician'] as const).map((r) => {
+                    const isSelected = role === r;
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => setRole(r)}
+                        aria-pressed={isSelected}
+                        className={`py-2.5 px-2 text-xs font-bold transition text-center cursor-pointer ${
+                          isSelected ? 'cb-btn-primary' : 'cb-btn-secondary'
+                        }`}
+                      >
+                        {r}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="facility" className="block text-sm font-bold mb-1.5" style={{ color: 'var(--cb-ink)' }}>
+                  Hospital / Health System
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none" style={{ color: 'var(--cb-muted)' }}>
+                    <Hospital className="w-4 h-4" />
+                  </div>
+                  <input
+                    id="facility"
+                    type="text"
+                    value={facility}
+                    onChange={(e) => setFacility(e.target.value)}
+                    className="cb-input block w-full pl-9 pr-3 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+
               <button
-                type="button"
-                onClick={() => handleQuickLogin('Arjun', 'Patient', 'MRN-48201')}
-                className="py-1.5 px-2 text-xs font-semibold bg-emerald-50/60 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-md transition text-center cursor-pointer"
+                type="submit"
+                className="cb-btn-accent tactile-btn w-full mt-2 inline-flex items-center justify-center gap-2 py-3 px-4 text-sm font-extrabold cursor-pointer"
               >
-                Sign in as Arjun (Patient)
+                <span>Access Clinical Portal</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('Dr. Rajesh Patel', 'Clinician', 'NPI-19284')}
-                className="py-1.5 px-2 text-xs font-semibold bg-emerald-50/60 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-md transition text-center cursor-pointer"
-              >
-                Sign in as Dr. Patel (Clinician)
-              </button>
+            </form>
+
+            {/* Quick Access Demo Accounts */}
+            <div className="pt-5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+              <span className="block text-xs font-bold mb-2.5" style={{ color: 'var(--cb-muted)' }}>
+                Quick Demonstration Sessions
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleQuickLogin('Arjun', 'Patient', 'MRN-48201')}
+                  className="cb-btn-secondary py-2 px-3 text-xs font-bold text-left cursor-pointer"
+                >
+                  Arjun &mdash; Patient
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleQuickLogin('Dr. Rajesh Patel', 'Clinician', 'NPI-19284')}
+                  className="cb-btn-secondary py-2 px-3 text-xs font-bold text-left cursor-pointer"
+                >
+                  Dr. Rajesh Patel &mdash; Clinician
+                </button>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Security & Confidentiality Safeguards */}
-        <div className="mt-4 text-center">
-          <div className="inline-flex items-center gap-2 text-[11px] text-slate-500 font-medium">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>HIPAA Safeguards &amp; Zero-Hallucination Audit Active</span>
+          <div className="flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--cb-muted)' }}>
+            <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: 'var(--cb-accent-text)' }} />
+            <span>Zero-hallucination safety auditing and session role isolation active.</span>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

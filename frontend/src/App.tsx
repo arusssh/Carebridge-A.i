@@ -268,32 +268,37 @@ export function App() {
 
   const renderEmptyState = (tabTitle: string) => (
     <div className="max-w-2xl mx-auto py-16 px-4 text-center">
-      <div className="bg-white rounded-xl border border-slate-200 p-8 sm:p-12 shadow-xs space-y-4">
-        <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto text-emerald-700">
-          <Camera className="w-6 h-6 text-emerald-600" />
+      <div className="cb-panel p-8 sm:p-12 space-y-5">
+        <div
+          className="w-12 h-12 flex items-center justify-center mx-auto"
+          style={{ backgroundColor: 'var(--cb-teal-tint)', color: 'var(--cb-forest)' }}
+        >
+          <Camera className="w-6 h-6" />
         </div>
-        <div>
-          <h3 className="text-base font-bold text-slate-800">No Medical Document Processed Yet</h3>
-          <p className="mt-1 text-xs text-slate-600 max-w-sm mx-auto leading-relaxed">
-            Welcome, <span className="font-semibold text-emerald-800">{currentUser.name}</span>. To populate the {tabTitle.toLowerCase()}, please upload or scan your discharge report or prescription slip.
+        <div className="space-y-1.5">
+          <h3 className="text-lg font-bold" style={{ color: 'var(--cb-ink)' }}>
+            No Medical Document Processed Yet
+          </h3>
+          <p className="text-sm max-w-md mx-auto leading-relaxed" style={{ color: 'var(--cb-muted)' }}>
+            Welcome, <strong style={{ color: 'var(--cb-ink)' }}>{currentUser.name}</strong>. Upload or scan your discharge report or prescription slip to populate {tabTitle.toLowerCase()}.
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           <button
             type="button"
             onClick={() => setActiveTab('scanner')}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-2xs cursor-pointer"
+            className="cb-btn-accent tactile-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold cursor-pointer"
           >
             <Camera className="w-4 h-4" />
-            <span>Scan Medical Document (OCR)</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <span>Scan Medical Document</span>
+            <ArrowRight className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('ingest')}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold text-slate-700 bg-white hover:bg-emerald-50/50 border border-slate-300 transition shadow-2xs cursor-pointer"
+            className="cb-btn-secondary w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold cursor-pointer"
           >
-            <FileText className="w-4 h-4 text-emerald-700" />
+            <FileText className="w-4 h-4" style={{ color: 'var(--cb-accent-text)' }} />
             <span>Manual Text Intake</span>
           </button>
         </div>
@@ -302,7 +307,10 @@ export function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#fcfdfc] flex flex-col font-sans text-slate-800">
+    <div
+      className="min-h-screen flex flex-col font-sans"
+      style={{ backgroundColor: 'var(--cb-ground)', color: 'var(--cb-ink)' }}
+    >
       {/* Navigation Header */}
       <Navigation
         activeTab={activeTab}
@@ -354,6 +362,7 @@ export function App() {
               safetyAudit={safetyAudit}
               timeline={timeline}
               adherence={adherence}
+              userMrn={currentUser.mrn}
               documentImageUrl={scannedDocumentUrl}
               onUpdateTaskStatus={handleUpdateTaskStatus}
               onOpenQuestions={() => setIsQuestionsOpen(true)}
@@ -427,18 +436,17 @@ export function App() {
       )}
 
       {/* Footer */}
-      <footer className="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-1.5">
-          <div className="flex items-center justify-center gap-3">
-            <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold text-[11px]">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-              Clinical Pipeline Online
-            </span>
-            <span className="text-slate-300">&bull;</span>
-            <span className="text-slate-600 font-medium text-[11px]">HIPAA &amp; SOC-2 Alignment Safeguards Active</span>
-          </div>
-          <p className="font-semibold text-slate-800">CareBridge AI &bull; Clinical Discharge Validation &amp; Patient Engagement Platform</p>
-          <p className="text-[11px] text-slate-500">FastAPI Clinical Engine &bull; Vision Multimodal OCR &bull; SMS Gateway &bull; Multi-User Family Sync</p>
+      <footer
+        className="py-6 text-center text-xs"
+        style={{ backgroundColor: 'var(--cb-forest-deep)', color: '#a8c6b8' }}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <p className="font-semibold" style={{ color: '#f4f7f5' }}>
+            CareBridge AI &bull; Post-Discharge Validation &amp; Home Recovery
+          </p>
+          <p style={{ color: '#a8c6b8' }}>
+            FastAPI Clinical Engine &bull; Gemini 3.5 Flash-Lite &bull; Care Circle Sync
+          </p>
         </div>
       </footer>
     </div>

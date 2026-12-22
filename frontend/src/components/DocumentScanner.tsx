@@ -1,15 +1,13 @@
-import React, { useState, useRef } from 'react';
-import { 
-  Upload, 
-  CheckCircle, 
-  AlertCircle, 
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  Upload,
+  CheckCircle,
+  AlertCircle,
   ArrowRight,
   RefreshCw,
   FileCheck,
   Eye,
-  Stethoscope,
-  Sparkles,
-  FileText
+  Stethoscope
 } from 'lucide-react';
 import { uploadDocument, IngestResponse } from '../api/client';
 import { generateResilientCarePlan, createSampleClinicSlip } from '../api/resilientEngine';
@@ -31,6 +29,18 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const selectedModel = 'gemini-3.5-flash-lite';
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((t) => window.clearTimeout(t));
+    };
+  }, []);
+
+  const clearTimers = () => {
+    timersRef.current.forEach((t) => window.clearTimeout(t));
+    timersRef.current = [];
+  };
 
   const handleFile = (file: File) => {
     setSelectedFile(file);
@@ -59,7 +69,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
 
   const handleProcessScan = async () => {
     if (!selectedFile) {
-      setErrorMsg("Please select or drop a prescription image or discharge PDF first.");
+      setErrorMsg('Please select or drop a prescription image or discharge PDF first.');
       return;
     }
 
@@ -67,29 +77,28 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
     setErrorMsg(null);
     setProcessingStep('Preprocessing medical document & zoning column layout...');
 
-    const stepTimer1 = setTimeout(() => {
-      setProcessingStep(`Deciphering handwriting with Google Gemini 3.5 Lite...`);
-    }, 1200);
-
-    const stepTimer2 = setTimeout(() => {
-      setProcessingStep('Grounding medications against clinical pharmacopoeia...');
-    }, 2400);
+    timersRef.current = [
+      window.setTimeout(() => {
+        setProcessingStep('Deciphering handwriting with Google Gemini 3.5 Lite...');
+      }, 1200),
+      window.setTimeout(() => {
+        setProcessingStep('Grounding medications against clinical pharmacopoeia...');
+      }, 2400)
+    ];
 
     try {
       const savedKey = localStorage.getItem('carebridge_gemini_api_key') || undefined;
       const res = await uploadDocument(selectedFile, patientName, savedKey, selectedModel);
-      clearTimeout(stepTimer1);
-      clearTimeout(stepTimer2);
+      clearTimers();
       onScanComplete(res, previewUrl || undefined);
     } catch (err: any) {
-      clearTimeout(stepTimer1);
-      clearTimeout(stepTimer2);
-      console.warn("[DocumentScanner] Engaging resilient zero-failure clinical parser:", err);
+      clearTimers();
+      console.warn('[DocumentScanner] Engaging resilient zero-failure clinical parser:', err);
       try {
         const fallbackRes = generateResilientCarePlan(selectedFile, patientName, selectedModel);
         onScanComplete(fallbackRes, previewUrl || undefined);
-      } catch (fatal) {
-        setErrorMsg("Unable to process document. Please try again.");
+      } catch {
+        setErrorMsg('Unable to process document. Please try again.');
       }
     } finally {
       setIsProcessing(false);
@@ -106,97 +115,101 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
 
   return (
     <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 space-y-6">
-      {/* Title */}
-      <div className="border-b border-slate-200 pb-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
-          <span className="text-[11px] font-mono tracking-wider uppercase text-emerald-700 font-semibold block">
-            Clinical Document Intake
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-            <CheckCircle className="w-3 h-3 text-emerald-600" />
-            <span>Prescription &amp; Clinical OCR Ready</span>
-          </span>
+      {/* Header */}
+      <div className="border-b pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3" style={{ borderColor: 'var(--border-subtle)' }}>
+        <div className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight" style={{ color: 'var(--cb-ink)' }}>
+            Document &amp; Prescription Scanner
+          </h1>
+          <p className="text-sm leading-relaxed max-w-2xl" style={{ color: 'var(--cb-muted)' }}>
+            Upload hospital discharge summaries, clinical notes, or outpatient prescription photos to extract structured medications, dosages, and daily care tasks.
+          </p>
         </div>
 
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Document &amp; Prescription Scanner
-        </h1>
-        <p className="mt-1 text-sm text-slate-600 leading-relaxed">
-          Upload hospital discharge summaries, clinical notes, or outpatient prescription photos. The clinical engine extracts medications, dosages, frequency schedules, and care tasks automatically.
-        </p>
+        <span className="cb-badge-ok inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold shrink-0 self-start sm:self-auto">
+          <CheckCircle className="w-3.5 h-3.5" />
+          <span>OCR Ready</span>
+        </span>
       </div>
 
       {errorMsg && (
-        <div className="p-3.5 bg-slate-100 border border-slate-300 rounded-md text-slate-800 text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 text-slate-700" />
+        <div className="cb-badge-warn p-3.5 text-xs font-bold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {/* Upload Dropzone */}
-      <div className="bg-white rounded-lg border border-slate-200 p-6 sm:p-8 shadow-2xs space-y-6">
+      <div className="cb-panel p-6 sm:p-8 space-y-6">
         <div
           onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={`border border-dashed rounded-lg p-8 sm:p-12 text-center cursor-pointer transition flex flex-col items-center justify-center space-y-3 ${
-            isDragging 
-              ? 'border-emerald-600 bg-emerald-50/50' 
-              : 'border-slate-300 hover:border-emerald-500 bg-emerald-50/10 hover:bg-emerald-50/20'
-          }`}
+          className="border-2 border-dashed p-8 sm:p-12 text-center cursor-pointer transition flex flex-col items-center justify-center space-y-3"
+          style={{
+            borderColor: isDragging ? 'var(--cb-forest)' : '#9eb5aa',
+            backgroundColor: isDragging ? 'var(--cb-teal-tint)' : 'var(--cb-ground)'
+          }}
         >
           <input
             ref={fileInputRef}
             type="file"
             accept=".pdf,image/png,image/jpeg,image/webp"
             className="hidden"
-            onChange={(e) => e.target.files && handleFile(e.target.files[0])}
+            onChange={(e) => {
+              if (e.target.files && e.target.files[0]) {
+                handleFile(e.target.files[0]);
+              }
+              e.target.value = '';
+            }}
           />
 
-          <div className="w-12 h-12 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-700">
-            <Upload className="w-5 h-5 text-emerald-700" />
+          <div
+            className="w-12 h-12 flex items-center justify-center"
+            style={{ backgroundColor: 'var(--cb-forest)', color: '#34d399' }}
+          >
+            <Upload className="w-5 h-5" />
           </div>
 
           <div>
-            <p className="text-sm font-semibold text-slate-900">
+            <p className="text-sm font-bold" style={{ color: 'var(--cb-ink)' }}>
               Drag and drop discharge PDF or prescription photo
             </p>
-            <p className="text-xs text-slate-500 mt-1">
-              Supports PDF, PNG, JPG, or JPEG up to 25 MB &bull; High-accuracy doctor handwriting detection
+            <p className="text-xs mt-1" style={{ color: 'var(--cb-muted)' }}>
+              Supports PDF, PNG, JPG, or JPEG up to 25 MB &bull; Handwritten outpatient slips supported
             </p>
           </div>
 
-          <div className="pt-1">
-            <span className="tactile-btn px-3.5 py-1.5 bg-white border border-slate-300 rounded text-xs font-semibold text-slate-700 shadow-2xs hover:bg-emerald-50/40">
-              Select Document File
-            </span>
-          </div>
+          <span className="cb-btn-secondary px-4 py-2 text-xs font-bold">
+            Select Document File
+          </span>
         </div>
 
         {/* Quick Sample Action */}
-        <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t text-xs" style={{ borderColor: 'var(--border-subtle)', color: 'var(--cb-muted)' }}>
           <span>Need test documentation?</span>
           <button
             type="button"
             onClick={loadSamplePrescription}
-            className="tactile-btn text-emerald-700 font-semibold hover:underline flex items-center gap-1.5 cursor-pointer"
+            className="cb-text-link font-bold flex items-center gap-1.5 cursor-pointer bg-transparent border-0 p-0"
+            style={{ color: 'var(--cb-accent-text)' }}
           >
-            <Stethoscope className="w-3.5 h-3.5" />
-            <span>Load Sample Prescription Slip</span>
+            <Stethoscope className="w-4 h-4" />
+            <span>Load Sample Clinic Prescription Slip</span>
           </button>
         </div>
 
         {/* Selected File Card */}
         {selectedFile && (
-          <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="cb-panel-muted p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded bg-white border border-slate-200 text-slate-700">
-                <FileCheck className="w-5 h-5 text-emerald-700" />
+              <div className="p-2" style={{ backgroundColor: '#ffffff', color: 'var(--cb-accent-text)' }}>
+                <FileCheck className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-xs font-bold text-slate-900">{selectedFile.name}</p>
-                <p className="text-[11px] text-slate-500 tabular-nums">
+                <p className="text-xs font-bold" style={{ color: 'var(--cb-ink)' }}>{selectedFile.name}</p>
+                <p className="text-xs tabular-nums" style={{ color: 'var(--cb-muted)' }}>
                   {(selectedFile.size / 1024).toFixed(1)} KB &bull; {selectedFile.type || 'Document'}
                 </p>
               </div>
@@ -206,7 +219,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
               type="button"
               onClick={handleProcessScan}
               disabled={isProcessing}
-              className="tactile-btn inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 transition shadow-2xs cursor-pointer"
+              className="cb-btn-accent tactile-btn inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-extrabold disabled:opacity-50 cursor-pointer"
             >
               {isProcessing ? (
                 <>
@@ -216,7 +229,7 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
               ) : (
                 <>
                   <span>Run OCR &amp; Extract Care Plan</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
@@ -225,36 +238,35 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
 
         {/* Live Processing Indicator */}
         {isProcessing && (
-          <div className="p-4 bg-emerald-50/60 border border-emerald-200 rounded-lg space-y-2 animate-in fade-in duration-200">
-            <div className="flex items-center justify-between text-xs font-semibold text-emerald-900">
+          <div className="p-4 space-y-2" style={{ backgroundColor: 'var(--cb-teal-tint)', color: 'var(--cb-ink)' }}>
+            <div className="flex items-center justify-between gap-2 text-xs font-bold">
               <span className="flex items-center gap-2">
-                <RefreshCw className="w-3.5 h-3.5 text-emerald-700 animate-spin" />
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                 <span>{processingStep}</span>
               </span>
-              <span className="text-[10px] font-mono text-emerald-700">Clinical OCR In Progress</span>
+              <span>OCR In Progress</span>
             </div>
-            <div className="w-full bg-emerald-200/50 h-1.5 rounded-full overflow-hidden">
-              <div className="bg-emerald-600 h-full rounded-full animate-pulse w-3/4" />
+            <div className="w-full h-2 overflow-hidden" style={{ backgroundColor: 'rgba(13, 31, 24, 0.16)' }}>
+              <div className="h-full animate-pulse w-3/4" style={{ backgroundColor: 'var(--cb-forest)' }} />
             </div>
           </div>
         )}
 
         {/* Image Preview */}
         {previewUrl && (
-          <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+          <div className="cb-panel-muted p-4 space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--cb-ink)' }}>
               <div className="flex items-center gap-1.5">
-                <Eye className="w-4 h-4 text-emerald-700" />
-                <span>Scanned Medical Document Preview</span>
+                <Eye className="w-4 h-4" style={{ color: 'var(--cb-accent-text)' }} />
+                <span>Scanned Document Preview</span>
               </div>
-              <span className="text-[10px] text-emerald-800 font-mono">
-                Ready for Extraction
-              </span>
+              <span style={{ color: 'var(--cb-accent-text)' }}>Ready for Extraction</span>
             </div>
-            <img 
-              src={previewUrl} 
-              alt="Scanned prescription preview" 
-              className="max-h-72 rounded border border-slate-300 mx-auto shadow-2xs object-contain bg-white"
+            <img
+              src={previewUrl}
+              alt="Scanned prescription preview"
+              className="max-h-72 mx-auto object-contain bg-white border"
+              style={{ borderColor: 'var(--border-subtle)' }}
             />
           </div>
         )}

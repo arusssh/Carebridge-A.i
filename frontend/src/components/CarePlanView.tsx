@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Building2,
   Calendar,
@@ -35,6 +35,7 @@ interface CarePlanViewProps {
   safetyAudit: SafetyAuditResult;
   timeline?: TimelineBucket[];
   adherence?: AdherenceStats | null;
+  userMrn?: string;
   documentImageUrl?: string | null;
   onUpdateTaskStatus?: (taskId: string, newStatus: TaskStatus, notes?: string) => Promise<void>;
   onOpenQuestions: () => void;
@@ -96,6 +97,7 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
   carePlan,
   safetyAudit,
   timeline = [],
+  userMrn,
   documentImageUrl,
   onUpdateTaskStatus,
   onOpenQuestions,
@@ -107,6 +109,7 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
   const [checklistFilter, setChecklistFilter] = useState<'ALL' | 'MORNING' | 'AFTERNOON' | 'BEDTIME'>('ALL');
   const [localTaskOverrides, setLocalTaskOverrides] = useState<Record<string, TaskStatus>>({});
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setLocalTaskOverrides({});
@@ -117,9 +120,16 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
     setVisualMode(documentImageUrl ? 'photo' : 'slip');
   }, [documentImageUrl]);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 3000);
   };
 
   const getTaskStatus = (task: CareTaskItem): TaskStatus =>
@@ -191,62 +201,67 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
   const isVerifiedClean = safetyAudit.ambiguities_count === 0;
 
   return (
-    <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 space-y-6">
+    <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6">
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-emerald-800 text-white px-4 py-2.5 rounded-lg shadow-lg text-xs font-semibold flex items-center gap-2">
-          <Check className="w-4 h-4 text-emerald-200" />
+        <div
+          className="fixed bottom-6 right-6 z-50 px-4 py-2.5 text-xs font-bold flex items-center gap-2 cb-motif-btn"
+          style={{ backgroundColor: 'var(--cb-forest)', color: '#f4f7f5' }}
+        >
+          <Check className="w-4 h-4" style={{ color: '#34d399' }} />
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* TOP HORIZON: Patient Header & Live Recovery Pulse */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-7 shadow-2xs space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-5 border-b border-slate-100">
+      <div className="cb-panel p-5 sm:p-7 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
           <div className="flex items-start gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-800 font-bold text-xl shrink-0">
+            <div
+              className="w-14 h-14 flex items-center justify-center font-extrabold text-xl shrink-0"
+              style={{ backgroundColor: 'var(--cb-forest)', color: '#f4f7f5' }}
+            >
               {carePlan.patient_name ? carePlan.patient_name.charAt(0).toUpperCase() : 'P'}
             </div>
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                  isVerifiedClean
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                    : 'bg-amber-50 text-amber-900 border-amber-200'
-                }`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${isVerifiedClean ? 'bg-emerald-600' : 'bg-amber-600'}`} />
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-bold ${
+                    isVerifiedClean ? 'cb-badge-ok' : 'cb-badge-warn'
+                  }`}
+                >
                   {isVerifiedClean ? '100% Grounded Plan' : `${safetyAudit.ambiguities_count} Flag(s) Need Review`}
                 </span>
-                <span className="text-[11px] font-mono text-slate-400 tabular-nums">
-                  MRN: {carePlan.id ? carePlan.id.slice(0, 10).toUpperCase() : 'CB-PLAN'}
+                <span className="text-xs font-medium tabular-nums" style={{ color: 'var(--cb-muted)' }}>
+                  {userMrn ? `MRN: ${userMrn}` : `Plan ID: ${carePlan.id ? carePlan.id.slice(0, 10).toUpperCase() : 'CB-PLAN'}`}
                 </span>
                 {extractedDemographics && (
                   <>
-                    <span className="text-slate-300">&bull;</span>
-                    <span className="text-xs text-slate-500 font-medium">{extractedDemographics}</span>
+                    <span style={{ color: '#9ab0a5' }}>&bull;</span>
+                    <span className="text-xs font-semibold" style={{ color: 'var(--cb-muted)' }}>{extractedDemographics}</span>
                   </>
                 )}
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight" style={{ color: 'var(--cb-ink)' }}>
                 {carePlan.patient_name || 'Patient'}
               </h1>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style={{ color: 'var(--cb-muted)' }}>
                 <span>
-                  Primary Diagnosis: <strong className="text-slate-900 font-semibold">{carePlan.diagnosis_summary}</strong>
+                  Primary Diagnosis: <strong className="font-bold" style={{ color: 'var(--cb-ink)' }}>{carePlan.diagnosis_summary}</strong>
                 </span>
                 {carePlan.primary_physician && (
                   <>
-                    <span className="text-slate-300 hidden sm:inline">&bull;</span>
-                    <span className="inline-flex items-center gap-1 text-slate-600">
-                      <Stethoscope className="w-3.5 h-3.5 text-emerald-700" />
+                    <span className="hidden sm:inline" style={{ color: '#9ab0a5' }}>&bull;</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Stethoscope className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--cb-accent-text)' }} />
                       <span>{carePlan.primary_physician}</span>
                     </span>
                   </>
                 )}
                 {carePlan.hospital_name && (
                   <>
-                    <span className="text-slate-300 hidden sm:inline">&bull;</span>
-                    <span className="inline-flex items-center gap-1 text-slate-500">
-                      <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                    <span className="hidden sm:inline" style={{ color: '#9ab0a5' }}>&bull;</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Building2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--cb-muted)' }} />
                       <span>{carePlan.hospital_name}</span>
                     </span>
                   </>
@@ -255,73 +270,73 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 self-start lg:self-center flex-wrap">
+          <div className="flex items-center gap-2 self-start lg:self-center flex-wrap lg:flex-nowrap shrink-0">
             {onNavigateTab && (
               <button
                 type="button"
                 onClick={() => onNavigateTab('validation')}
-                className="tactile-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-emerald-50/50 border border-slate-300 rounded-lg transition cursor-pointer"
+                className="cb-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer whitespace-nowrap"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--cb-accent-text)' }} />
                 <span>Citation Review</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => window.print()}
-              className="tactile-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition cursor-pointer"
+              className="cb-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer whitespace-nowrap"
             >
-              <Printer className="w-3.5 h-3.5 text-slate-500" />
+              <Printer className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--cb-muted)' }} />
               <span className="hidden sm:inline">Print Sheet</span>
             </button>
             <button
               type="button"
               onClick={onOpenQuestions}
-              className="tactile-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition cursor-pointer"
+              className="cb-btn-primary tactile-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold cursor-pointer whitespace-nowrap"
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText className="w-3.5 h-3.5 shrink-0" />
               <span>Doctor Visit Sheet ({safetyAudit.ambiguities_count})</span>
             </button>
           </div>
         </div>
 
         {/* Dynamic Today's Recovery Pulse Bar */}
-        <div className="bg-slate-50 rounded-xl border border-slate-200/80 p-4 sm:p-5">
+        <div className="cb-panel-muted p-4 sm:p-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] uppercase tracking-wider font-bold text-emerald-800">
+                <span className="text-xs font-bold" style={{ color: 'var(--cb-forest)' }}>
                   Today&rsquo;s Recovery Pulse
                 </span>
-                <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                <span className="text-xs font-semibold tabular-nums" style={{ color: 'var(--cb-muted)' }}>
                   ({completedCount} of {totalCount} Tasks Logged)
                 </span>
               </div>
-              <div className="text-xs text-slate-600 flex items-center gap-1.5">
+              <div className="text-xs flex items-center gap-1.5" style={{ color: 'var(--cb-muted)' }}>
                 {nextDueTask ? (
                   <>
-                    <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />
-                    <span>Next Due: <strong className="text-slate-800 font-semibold">{nextDueTask.title}</strong></span>
+                    <span className="w-2 h-2 inline-block shrink-0" style={{ backgroundColor: '#b45309' }} />
+                    <span>Next Due: <strong className="font-bold" style={{ color: 'var(--cb-ink)' }}>{nextDueTask.title}</strong></span>
                   </>
                 ) : (
                   <>
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-                    <span className="text-emerald-800 font-semibold">All scheduled tasks for today completed.</span>
+                    <span className="w-2 h-2 inline-block shrink-0" style={{ backgroundColor: 'var(--cb-accent-text)' }} />
+                    <span className="font-bold" style={{ color: 'var(--cb-accent-text)' }}>All scheduled tasks for today completed.</span>
                   </>
                 )}
               </div>
             </div>
 
-            <div className="flex items-center gap-4 min-w-[260px] sm:min-w-[320px]">
-              <div className="flex-1 bg-slate-200 h-3 rounded-full overflow-hidden">
+            <div className="flex items-center gap-4 min-w-[240px] sm:min-w-[320px]">
+              <div className="flex-1 h-3 overflow-hidden" style={{ backgroundColor: '#c9d8d0' }}>
                 <div
-                  className="bg-emerald-600 h-full rounded-full transition-all duration-500 ease-out"
-                  style={{ width: `${pulsePercent}%` }}
+                  className="h-full transition-all duration-500 ease-out"
+                  style={{ width: `${pulsePercent}%`, backgroundColor: 'var(--cb-forest)' }}
                 />
               </div>
               <div className="text-right shrink-0">
-                <span className="text-xl font-bold text-slate-900 tabular-nums">{pulsePercent}%</span>
-                <span className="block text-[10px] uppercase font-semibold text-slate-400">Completed</span>
+                <span className="text-2xl font-extrabold tabular-nums" style={{ color: 'var(--cb-ink)' }}>{pulsePercent}%</span>
+                <span className="block text-[11px] font-semibold" style={{ color: 'var(--cb-muted)' }}>Completed</span>
               </div>
             </div>
           </div>
@@ -332,31 +347,35 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT COLUMN (5 cols): What the Doctor Wrote */}
         <div className="lg:col-span-5 space-y-5">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-            <div className="p-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+          <div className="cb-panel overflow-hidden">
+            <div className="p-4 border-b flex items-center justify-between gap-2" style={{ backgroundColor: 'var(--cb-surface)', borderColor: 'var(--border-subtle)' }}>
               <div className="flex items-center gap-2">
-                <Eye className="w-4 h-4 text-emerald-700" />
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                <Eye className="w-4 h-4 shrink-0" style={{ color: 'var(--cb-accent-text)' }} />
+                <span className="text-xs font-bold" style={{ color: 'var(--cb-ink)' }}>
                   What the Doctor Wrote
                 </span>
               </div>
 
-              <div className="flex items-center gap-1 bg-white p-0.5 rounded-md border border-slate-200 text-xs font-semibold">
+              <div className="flex items-center gap-1 p-0.5 text-xs font-bold" style={{ backgroundColor: '#ffffff', border: '1px solid var(--border-subtle)' }}>
                 <button
                   type="button"
                   onClick={() => setLeftTab('visual')}
-                  className={`px-2.5 py-1 rounded transition cursor-pointer text-[11px] ${
-                    leftTab === 'visual' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className="px-2.5 py-1 transition cursor-pointer"
+                  style={{
+                    backgroundColor: leftTab === 'visual' ? 'var(--cb-forest)' : 'transparent',
+                    color: leftTab === 'visual' ? '#f4f7f5' : 'var(--cb-muted)'
+                  }}
                 >
                   Structured Slip
                 </button>
                 <button
                   type="button"
                   onClick={() => setLeftTab('raw_ocr')}
-                  className={`px-2.5 py-1 rounded transition cursor-pointer text-[11px] ${
-                    leftTab === 'raw_ocr' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className="px-2.5 py-1 transition cursor-pointer"
+                  style={{
+                    backgroundColor: leftTab === 'raw_ocr' ? 'var(--cb-forest)' : 'transparent',
+                    color: leftTab === 'raw_ocr' ? '#f4f7f5' : 'var(--cb-muted)'
+                  }}
                 >
                   Source Text
                 </button>
@@ -368,23 +387,27 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
                 <div className="space-y-3">
                   {documentImageUrl && (
                     <div className="flex items-center justify-between text-xs pb-1">
-                      <span className="text-slate-500 font-medium">Uploaded prescription scan</span>
-                      <div className="flex items-center gap-1 text-[11px] font-semibold bg-slate-100 p-0.5 rounded">
+                      <span className="font-medium" style={{ color: 'var(--cb-muted)' }}>Uploaded prescription scan</span>
+                      <div className="flex items-center gap-1 text-xs font-bold p-0.5" style={{ backgroundColor: 'var(--cb-surface)' }}>
                         <button
                           type="button"
                           onClick={() => setVisualMode('photo')}
-                          className={`px-2 py-0.5 rounded transition cursor-pointer ${
-                            visualMode === 'photo' ? 'bg-white text-emerald-800' : 'text-slate-600'
-                          }`}
+                          className="px-2 py-0.5 transition cursor-pointer"
+                          style={{
+                            backgroundColor: visualMode === 'photo' ? '#ffffff' : 'transparent',
+                            color: visualMode === 'photo' ? 'var(--cb-ink)' : 'var(--cb-muted)'
+                          }}
                         >
                           Photo
                         </button>
                         <button
                           type="button"
                           onClick={() => setVisualMode('slip')}
-                          className={`px-2 py-0.5 rounded transition cursor-pointer ${
-                            visualMode === 'slip' ? 'bg-white text-emerald-800' : 'text-slate-600'
-                          }`}
+                          className="px-2 py-0.5 transition cursor-pointer"
+                          style={{
+                            backgroundColor: visualMode === 'slip' ? '#ffffff' : 'transparent',
+                            color: visualMode === 'slip' ? 'var(--cb-ink)' : 'var(--cb-muted)'
+                          }}
                         >
                           Digitized Slip
                         </button>
@@ -393,83 +416,81 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
                   )}
 
                   {visualMode === 'photo' && documentImageUrl ? (
-                    <div className="relative rounded-lg overflow-hidden border border-slate-300 bg-slate-100 max-h-[460px] flex items-center justify-center">
+                    <div className="relative overflow-hidden max-h-[460px] flex items-center justify-center" style={{ backgroundColor: 'var(--cb-surface)', border: '1px solid var(--border-subtle)' }}>
                       <img
                         src={documentImageUrl}
                         alt="Scanned Prescription Document"
-                        className="w-full object-contain max-h-[460px] rounded-lg"
+                        className="w-full object-contain max-h-[460px]"
                       />
                       <button
                         type="button"
                         onClick={() => setIsZoomModalOpen(true)}
-                        className="absolute bottom-3 right-3 bg-slate-900/85 hover:bg-slate-900 text-white text-xs font-semibold px-2.5 py-1.5 rounded-md flex items-center gap-1.5 cursor-pointer"
+                        className="cb-btn-primary absolute bottom-3 right-3 text-xs font-bold px-3 py-1.5 flex items-center gap-1.5 cursor-pointer"
                       >
                         <ZoomIn className="w-3.5 h-3.5" />
                         <span>Enlarge &amp; Inspect</span>
                       </button>
                     </div>
                   ) : (
-                    <div className="rounded-lg border-2 border-emerald-700/20 bg-[#fdfefd] p-5 space-y-4 font-sans text-slate-800">
-                      <div className="border-b-2 border-emerald-700 pb-3 flex items-start justify-between gap-2">
+                    <div className="p-5 space-y-4 font-sans" style={{ backgroundColor: '#fafcfb', border: '1px solid #b8cbc1', color: 'var(--cb-ink)' }}>
+                      <div className="border-b-2 pb-3 flex items-start justify-between gap-2" style={{ borderColor: 'var(--cb-forest)' }}>
                         <div>
-                          <div className="flex items-center gap-1.5 text-emerald-800 font-bold text-base tracking-tight">
-                            <Stethoscope className="w-4 h-4 text-emerald-700 shrink-0" />
+                          <div className="flex items-center gap-1.5 font-bold text-base tracking-tight" style={{ color: 'var(--cb-forest)' }}>
+                            <Stethoscope className="w-4 h-4 shrink-0" style={{ color: 'var(--cb-accent-text)' }} />
                             <span>{carePlan.primary_physician || 'Attending Physician'}</span>
                           </div>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
+                          <p className="text-xs mt-0.5" style={{ color: 'var(--cb-muted)' }}>
                             {carePlan.hospital_name || 'Clinical Care Facility'}
                           </p>
                         </div>
                         <div className="text-right shrink-0">
-                          <span className="inline-block px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">
+                          <span className="cb-badge-ok inline-block px-2 py-0.5 text-[11px] font-bold">
                             Verified Record
                           </span>
                           {carePlan.discharge_date && (
-                            <span className="block text-[10px] font-mono text-slate-400 mt-1 tabular-nums">
+                            <span className="block text-[11px] mt-1 tabular-nums" style={{ color: 'var(--cb-muted)' }}>
                               {carePlan.discharge_date}
                             </span>
                           )}
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 text-xs py-2 border-b border-slate-200 bg-slate-50/60 px-3 rounded">
+                      <div className="grid grid-cols-2 gap-2 text-xs py-2.5 px-3" style={{ backgroundColor: 'var(--cb-surface)' }}>
                         <div>
-                          <span className="block text-[10px] uppercase text-slate-400 font-bold">Patient</span>
-                          <span className="font-bold text-slate-900">{carePlan.patient_name}</span>
+                          <span className="block text-[11px] font-semibold" style={{ color: 'var(--cb-muted)' }}>Patient</span>
+                          <span className="font-bold" style={{ color: 'var(--cb-ink)' }}>{carePlan.patient_name}</span>
                         </div>
                         <div>
-                          <span className="block text-[10px] uppercase text-slate-400 font-bold">Clinical Profile</span>
-                          <span className="font-semibold text-slate-800">{extractedDemographics || 'Outpatient / Post-Discharge'}</span>
+                          <span className="block text-[11px] font-semibold" style={{ color: 'var(--cb-muted)' }}>Clinical Profile</span>
+                          <span className="font-semibold" style={{ color: 'var(--cb-ink)' }}>{extractedDemographics || 'Outpatient / Post-Discharge'}</span>
                         </div>
                       </div>
 
                       <div className="text-xs">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                          Diagnosis:
-                        </span>
-                        <p className="text-sm font-bold text-emerald-900 mt-0.5">
+                        <span className="text-[11px] font-bold" style={{ color: 'var(--cb-muted)' }}>Diagnosis</span>
+                        <p className="text-sm font-bold mt-0.5" style={{ color: 'var(--cb-forest)' }}>
                           {carePlan.diagnosis_summary}
                         </p>
                       </div>
 
                       <div className="space-y-2.5 pt-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-2xl font-serif font-black text-emerald-800">Rx</span>
-                          <span className="text-[11px] text-slate-400">Extracted Medications</span>
+                          <span className="text-xl font-extrabold" style={{ color: 'var(--cb-forest)' }}>Rx</span>
+                          <span className="text-xs" style={{ color: 'var(--cb-muted)' }}>Extracted Medications</span>
                         </div>
-                        <div className="bg-emerald-50/30 rounded-lg p-3.5 border border-emerald-100 space-y-2.5 font-mono text-xs">
+                        <div className="p-3.5 space-y-2.5 text-xs" style={{ backgroundColor: 'var(--cb-ground)', border: '1px solid var(--border-subtle)' }}>
                           {carePlan.medications.map((med, idx) => (
-                            <div key={med.id || idx} className="flex items-start justify-between gap-2 border-b border-emerald-100/60 pb-2 last:border-0 last:pb-0">
+                            <div key={med.id || idx} className="flex items-start justify-between gap-2 border-b pb-2 last:border-0 last:pb-0" style={{ borderColor: 'var(--border-subtle)' }}>
                               <div>
-                                <span className="font-bold text-slate-900">
+                                <span className="font-bold" style={{ color: 'var(--cb-ink)' }}>
                                   {idx + 1}. {med.name}
                                 </span>
-                                <span className="block text-[11px] text-slate-600 font-sans mt-0.5">
+                                <span className="block text-xs mt-0.5" style={{ color: 'var(--cb-muted)' }}>
                                   {med.dosage} &bull; {med.frequency}
                                 </span>
                               </div>
                               {med.duration && (
-                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white text-emerald-800 border border-emerald-200 shrink-0">
+                                <span className="cb-badge-ok px-2 py-0.5 text-[11px] font-bold shrink-0">
                                   {med.duration}
                                 </span>
                               )}
@@ -479,11 +500,11 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
                       </div>
 
                       {carePlan.restrictions && carePlan.restrictions.length > 0 && (
-                        <div className="text-xs space-y-1 pt-1 border-t border-slate-200">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                            Precautions &amp; Advice:
+                        <div className="text-xs space-y-1 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                          <span className="text-[11px] font-bold" style={{ color: 'var(--cb-muted)' }}>
+                            Precautions &amp; Advice
                           </span>
-                          <ul className="list-disc list-inside text-[11px] text-slate-700 space-y-0.5 leading-relaxed">
+                          <ul className="list-disc list-inside text-xs space-y-0.5 leading-relaxed" style={{ color: 'var(--cb-ink)' }}>
                             {carePlan.restrictions.map(r => (
                               <li key={r.id}>{r.description}</li>
                             ))}
@@ -494,7 +515,10 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="p-4 bg-slate-900 text-slate-200 rounded-lg font-mono text-xs leading-relaxed max-h-[460px] overflow-y-auto whitespace-pre-wrap select-all">
+                <div
+                  className="p-4 font-mono text-xs leading-relaxed max-h-[460px] overflow-y-auto whitespace-pre-wrap select-all"
+                  style={{ backgroundColor: 'var(--cb-forest-deep)', color: '#d4e6dd' }}
+                >
                   {carePlan.raw_source_text}
                 </div>
               )}
@@ -502,60 +526,63 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
           </div>
 
           {/* Pharmacopoeia Grounding Guard Box (Dynamic) */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="cb-panel p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                  Pharmacopoeia Grounding Guard
+                <ShieldCheck className="w-5 h-5" style={{ color: 'var(--cb-accent-text)' }} />
+                <h3 className="text-sm font-bold" style={{ color: 'var(--cb-ink)' }}>
+                  Pharmacopoeia Guard
                 </h3>
               </div>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                Safety Score: {safetyAudit.safety_score}%
+              <span className="cb-badge-ok px-2.5 py-0.5 text-xs font-bold tabular-nums">
+                {safetyAudit.safety_score}% Safe
               </span>
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--cb-muted)' }}>
               {safetyAudit.audit_notes?.[0] || 'Extracted compounds checked against clinical pharmacopoeia dosage limits and provenance rules.'}
             </p>
 
             {pcmSummary && (
-              <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-800">Paracetamol Daily Ceiling Check</span>
-                  <span className="font-bold text-emerald-700 tabular-nums">
-                    {pcmSummary.estimatedMg.toLocaleString()} mg / 4,000 mg max
+              <div className="cb-panel-muted p-3.5 space-y-2">
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="font-bold" style={{ color: 'var(--cb-ink)' }}>Paracetamol Daily Ceiling</span>
+                  <span className="font-bold tabular-nums" style={{ color: pcmSummary.isSafe ? 'var(--cb-accent-text)' : '#78350f' }}>
+                    {pcmSummary.estimatedMg.toLocaleString()} / 4,000 mg
                   </span>
                 </div>
-                <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                <div className="w-full h-2.5 overflow-hidden" style={{ backgroundColor: '#c9d8d0' }}>
                   <div
-                    className={`h-full rounded-full ${pcmSummary.isSafe ? 'bg-emerald-600' : 'bg-amber-600'}`}
-                    style={{ width: `${pcmSummary.pct}%` }}
+                    className="h-full"
+                    style={{
+                      width: `${pcmSummary.pct}%`,
+                      backgroundColor: pcmSummary.isSafe ? 'var(--cb-forest)' : '#b45309'
+                    }}
                   />
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-500">
-                  <span>{pcmSummary.pct}% of cumulative 24h therapeutic ceiling</span>
-                  <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-700" /> {pcmSummary.isSafe ? 'Safe Limit' : 'Monitor Total'}
+                <div className="flex items-center justify-between text-xs" style={{ color: 'var(--cb-muted)' }}>
+                  <span className="tabular-nums">{pcmSummary.pct}% of 24h therapeutic cap</span>
+                  <span className="font-bold flex items-center gap-1" style={{ color: pcmSummary.isSafe ? 'var(--cb-accent-text)' : '#78350f' }}>
+                    <CheckCircle2 className="w-3.5 h-3.5" /> {pcmSummary.isSafe ? 'Safe Limit' : 'Monitor Total'}
                   </span>
                 </div>
               </div>
             )}
 
             <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded border border-slate-200 bg-white">
-                <span className="block text-[10px] uppercase font-bold text-slate-400">Open Ambiguity Flags</span>
-                <span className="font-bold text-slate-900 flex items-center gap-1 mt-0.5 tabular-nums">
+              <div className="cb-panel-muted p-3">
+                <span className="block text-[11px] font-semibold" style={{ color: 'var(--cb-muted)' }}>Open Ambiguity Flags</span>
+                <span className="font-bold flex items-center gap-1 mt-0.5 tabular-nums" style={{ color: 'var(--cb-ink)' }}>
                   {safetyAudit.ambiguities_count === 0 ? (
-                    <><Check className="w-3.5 h-3.5 text-emerald-600" /> 0 Open Flags</>
+                    <><Check className="w-3.5 h-3.5" style={{ color: 'var(--cb-accent-text)' }} /> 0 Open Flags</>
                   ) : (
-                    <><AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> {safetyAudit.ambiguities_count} Flagged</>
+                    <><AlertTriangle className="w-3.5 h-3.5" style={{ color: '#b45309' }} /> {safetyAudit.ambiguities_count} Flagged</>
                   )}
                 </span>
               </div>
-              <div className="p-3 rounded border border-slate-200 bg-white">
-                <span className="block text-[10px] uppercase font-bold text-slate-400">Extraction Fidelity</span>
-                <span className="font-bold text-slate-800 tabular-nums mt-0.5 block">
+              <div className="cb-panel-muted p-3">
+                <span className="block text-[11px] font-semibold" style={{ color: 'var(--cb-muted)' }}>Extraction Fidelity</span>
+                <span className="font-bold tabular-nums mt-0.5 block" style={{ color: 'var(--cb-ink)' }}>
                   {avgConfidencePct} Mean
                 </span>
               </div>
@@ -566,68 +593,70 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
         {/* RIGHT COLUMN (7 cols): What the Patient Must Do */}
         <div className="lg:col-span-7 space-y-6">
           {/* Medications Roster */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="cb-panel p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
               <div className="flex items-center gap-2">
-                <Pill className="w-5 h-5 text-emerald-700" />
-                <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                <Pill className="w-5 h-5" style={{ color: 'var(--cb-accent-text)' }} />
+                <h2 className="text-base sm:text-lg font-bold" style={{ color: 'var(--cb-ink)' }}>
                   Prescribed Medications ({carePlan.medications.length})
                 </h2>
               </div>
-              <span className="text-xs text-slate-500">Verified schedule &amp; dosage</span>
+              <span className="text-xs" style={{ color: 'var(--cb-muted)' }}>Verified schedule &amp; dosage</span>
             </div>
 
-            <div className="space-y-3.5">
+            <div className="space-y-3">
               {carePlan.medications.map((med, index) => {
                 const slots = getDosingSlots(med.frequency, med.is_prn);
                 return (
                   <div
                     key={med.id || index}
-                    className="rounded-xl border border-slate-200 p-4 hover:border-emerald-300 transition-colors bg-white space-y-3"
+                    className="p-4 space-y-3 transition-colors"
+                    style={{ backgroundColor: '#ffffff', border: '1px solid var(--border-subtle)' }}
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="text-base font-bold text-slate-900 tracking-tight">{med.name}</h4>
+                          <h4 className="text-base font-bold tracking-tight" style={{ color: 'var(--cb-ink)' }}>{med.name}</h4>
                           {med.is_prn && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                              PRN (As Needed)
+                            <span className="cb-badge-warn px-2 py-0.5 text-[11px] font-bold">
+                              PRN
                             </span>
                           )}
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${
-                            med.validation_status === 'FLAGGED_AMBIGUOUS'
-                              ? 'bg-amber-50 text-amber-900 border-amber-200'
-                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                          }`}>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold ${
+                              med.validation_status === 'FLAGGED_AMBIGUOUS' ? 'cb-badge-warn' : 'cb-badge-ok'
+                            }`}
+                          >
                             <CheckCircle2 className="w-3 h-3" />
                             {med.validation_status === 'HUMAN_VALIDATED' ? 'Validated' : med.validation_status === 'FLAGGED_AMBIGUOUS' ? 'Needs Review' : 'Extracted'}
                           </span>
                         </div>
-                        {med.purpose && <p className="text-xs text-slate-600">{med.purpose}</p>}
+                        {med.purpose && <p className="text-xs" style={{ color: 'var(--cb-muted)' }}>{med.purpose}</p>}
                       </div>
-                      <span className="inline-block px-2.5 py-1 rounded bg-slate-100 font-mono text-xs font-bold text-slate-800 tabular-nums self-start sm:shrink-0">
+                      <span className="cb-badge-neutral inline-block px-2.5 py-1 text-xs font-bold tabular-nums self-start sm:shrink-0" style={{ color: 'var(--cb-ink)' }}>
                         {med.dosage}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 text-xs">
-                      <span className="font-semibold text-slate-700">Schedule:</span>
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <span className="font-bold" style={{ color: 'var(--cb-ink)' }}>Schedule:</span>
                       {slots.map((slot, sIdx) => (
                         <span
                           key={sIdx}
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-semibold border border-emerald-200"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold"
+                          style={{ backgroundColor: 'var(--cb-ground)', color: 'var(--cb-forest)', border: '1px solid var(--border-subtle)' }}
                         >
-                          {slot.period === 'morning' && <Sun className="w-3 h-3 text-amber-500" />}
-                          {slot.period === 'afternoon' && <Sunset className="w-3 h-3 text-amber-600" />}
-                          {slot.period === 'night' && <Moon className="w-3 h-3 text-slate-600" />}
+                          {slot.period === 'morning' && <Sun className="w-3 h-3" style={{ color: '#b45309' }} />}
+                          {slot.period === 'afternoon' && <Sunset className="w-3 h-3" style={{ color: '#b45309' }} />}
+                          {slot.period === 'night' && <Moon className="w-3 h-3" style={{ color: 'var(--cb-forest)' }} />}
                           {slot.label}
                         </span>
                       ))}
                     </div>
 
                     {med.special_instructions && (
-                      <div className="bg-slate-50 rounded-lg p-2.5 text-xs text-slate-600 flex items-start gap-2">
-                        <Info className="w-4 h-4 text-emerald-700 mt-0.5 shrink-0" />
+                      <div className="cb-panel-muted p-2.5 text-xs flex items-start gap-2" style={{ color: 'var(--cb-muted)' }}>
+                        <Info className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'var(--cb-accent-text)' }} />
                         <span>{med.special_instructions}</span>
                       </div>
                     )}
@@ -638,27 +667,29 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
           </div>
 
           {/* Interactive Today's Checklist */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="cb-panel p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
               <div>
-                <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <Activity className="w-5 h-5 text-emerald-700" />
+                <h3 className="text-base sm:text-lg font-bold flex items-center gap-2" style={{ color: 'var(--cb-ink)' }}>
+                  <Activity className="w-5 h-5" style={{ color: 'var(--cb-accent-text)' }} />
                   <span>Today&rsquo;s Action Checklist</span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs mt-0.5" style={{ color: 'var(--cb-muted)' }}>
                   Click any dose or monitoring item to log completion in real time.
                 </p>
               </div>
 
-              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-md text-xs font-semibold self-start sm:self-auto">
+              <div className="flex items-center gap-1 p-1 text-xs font-bold self-start sm:self-auto" style={{ backgroundColor: 'var(--cb-surface)' }}>
                 {(['ALL', 'MORNING', 'AFTERNOON', 'BEDTIME'] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
                     onClick={() => setChecklistFilter(tab)}
-                    className={`px-2.5 py-1 rounded transition cursor-pointer text-[11px] ${
-                      checklistFilter === tab ? 'bg-white text-emerald-800' : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                    className="px-2.5 py-1 transition cursor-pointer"
+                    style={{
+                      backgroundColor: checklistFilter === tab ? 'var(--cb-forest)' : 'transparent',
+                      color: checklistFilter === tab ? '#f4f7f5' : 'var(--cb-muted)'
+                    }}
                   >
                     {tab === 'ALL' ? `All (${medicationTasks.length})` : tab.charAt(0) + tab.slice(1).toLowerCase()}
                   </button>
@@ -666,9 +697,9 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
               </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {filteredTasks.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-lg border border-slate-200">
+                <div className="cb-panel-muted p-6 text-center text-xs" style={{ color: 'var(--cb-muted)' }}>
                   No tasks scheduled in this time window.
                 </div>
               ) : (
@@ -679,33 +710,37 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
                       type="button"
                       key={task.id}
                       onClick={() => handleToggleTask(task)}
-                      className={`w-full text-left group flex items-start gap-3.5 p-4 rounded-xl border transition-all cursor-pointer ${
-                        isCompleted
-                          ? 'bg-emerald-50/40 border-emerald-200'
-                          : 'bg-white border-slate-200 hover:border-emerald-300'
-                      }`}
+                      className="w-full text-left group flex items-start gap-3.5 p-4 transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: isCompleted ? 'var(--cb-surface)' : '#ffffff',
+                        border: `1px solid ${isCompleted ? '#b8cbc1' : 'var(--border-subtle)'}`
+                      }}
                     >
                       <div className="mt-0.5 shrink-0">
-                        <div className={`w-6 h-6 rounded-lg flex items-center justify-center border transition-all ${
-                          isCompleted
-                            ? 'bg-emerald-600 border-emerald-600 text-white'
-                            : 'bg-white border-slate-300 group-hover:border-emerald-500 text-transparent'
-                        }`}>
-                          <Check className="w-4 h-4 stroke-[2.5]" />
+                        <div
+                          className="w-5 h-5 flex items-center justify-center border transition-colors"
+                          style={{
+                            backgroundColor: isCompleted ? 'var(--cb-forest)' : '#ffffff',
+                            borderColor: isCompleted ? 'var(--cb-forest)' : '#8aa398',
+                            color: isCompleted ? '#34d399' : 'transparent'
+                          }}
+                        >
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
                         </div>
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <h4 className={`text-sm font-bold tracking-tight ${
-                            isCompleted ? 'line-through text-slate-500' : 'text-slate-900'
-                          }`}>
+                          <h4
+                            className={`text-sm font-bold tracking-tight ${isCompleted ? 'line-through' : ''}`}
+                            style={{ color: isCompleted ? 'var(--cb-muted)' : 'var(--cb-ink)' }}
+                          >
                             {task.title}
                           </h4>
-                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                            {task.time_of_day}
+                          <span className="cb-badge-neutral text-[11px] font-bold px-2 py-0.5">
+                            {task.time_of_day.replace('_', ' ')}
                           </span>
                         </div>
-                        <p className={`text-xs mt-1 leading-relaxed ${isCompleted ? 'text-slate-400' : 'text-slate-600'}`}>
+                        <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--cb-muted)' }}>
                           {task.description}
                         </p>
                       </div>
@@ -717,15 +752,15 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
           </div>
 
           {/* Recovery Milestones (Driven by real Timeline & Appointments) */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="cb-panel p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
               <div className="flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-emerald-700" />
-                <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                <Calendar className="w-5 h-5" style={{ color: 'var(--cb-accent-text)' }} />
+                <h3 className="text-base sm:text-lg font-bold" style={{ color: 'var(--cb-ink)' }}>
                   Recovery Milestones &amp; Follow-Ups
                 </h3>
               </div>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 tabular-nums">
+              <span className="cb-badge-neutral px-2 py-0.5 text-xs font-bold tabular-nums">
                 {carePlan.appointments.length} Follow-Up(s)
               </span>
             </div>
@@ -735,21 +770,27 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
                 timeline.map((bucket, idx) => (
                   <div
                     key={bucket.phase}
-                    className={`flex items-start gap-3 p-3.5 rounded-lg border ${
-                      idx === 0 ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200 bg-white'
-                    }`}
+                    className="flex items-start gap-3 p-3.5"
+                    style={{
+                      backgroundColor: idx === 0 ? 'var(--cb-surface)' : '#ffffff',
+                      border: '1px solid var(--border-subtle)'
+                    }}
                   >
-                    <div className={`w-7 h-7 rounded-full font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 ${
-                      idx === 0 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'
-                    }`}>
+                    <div
+                      className="w-7 h-7 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 tabular-nums"
+                      style={{
+                        backgroundColor: idx === 0 ? 'var(--cb-forest)' : 'var(--cb-teal-tint)',
+                        color: idx === 0 ? '#f4f7f5' : 'var(--cb-ink)'
+                      }}
+                    >
                       {idx + 1}
                     </div>
                     <div className="flex-1">
-                      <span className="font-bold text-xs text-slate-900 block">{bucket.phase}</span>
-                      <ul className="text-xs text-slate-600 mt-1 space-y-1">
+                      <span className="font-bold text-xs block" style={{ color: 'var(--cb-ink)' }}>{bucket.phase}</span>
+                      <ul className="text-xs mt-1 space-y-1" style={{ color: 'var(--cb-muted)' }}>
                         {bucket.events.map(evt => (
                           <li key={evt.id}>
-                            <strong className="text-slate-800">{evt.title}</strong> ({evt.timeframe}) &mdash; {evt.details}
+                            <strong style={{ color: 'var(--cb-ink)' }}>{evt.title}</strong> ({evt.timeframe}) &mdash; {evt.details}
                           </li>
                         ))}
                       </ul>
@@ -758,15 +799,15 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
                 ))
               ) : (
                 carePlan.appointments.map((apt, idx) => (
-                  <div key={apt.id || idx} className="flex items-start gap-3 p-3.5 rounded-lg border border-slate-200 bg-white">
-                    <div className="w-7 h-7 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  <div key={apt.id || idx} className="flex items-start gap-3 p-3.5" style={{ backgroundColor: '#ffffff', border: '1px solid var(--border-subtle)' }}>
+                    <div className="w-7 h-7 font-bold text-xs flex items-center justify-center shrink-0 tabular-nums" style={{ backgroundColor: 'var(--cb-forest)', color: '#f4f7f5' }}>
                       {idx + 1}
                     </div>
                     <div>
-                      <span className="font-bold text-xs text-slate-900 block">
+                      <span className="font-bold text-xs block" style={{ color: 'var(--cb-ink)' }}>
                         {apt.provider_name} ({apt.timeframe_description})
                       </span>
-                      <p className="text-xs text-slate-600 mt-1">{apt.purpose}</p>
+                      <p className="text-xs mt-1" style={{ color: 'var(--cb-muted)' }}>{apt.purpose}</p>
                     </div>
                   </div>
                 ))
@@ -774,16 +815,16 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
             </div>
           </div>
 
-          {/* Red Flag Emergency Symptoms (Dynamic from carePlan.red_flags) */}
+          {/* Red Flag Emergency Symptoms (Deep Forest Protocol Panel matching Landing Red Flags tone) */}
           {carePlan.red_flags && carePlan.red_flags.length > 0 && (
-            <div className="bg-slate-900 text-white rounded-xl p-5 sm:p-6 space-y-4">
+            <div className="p-5 sm:p-6 space-y-4 cb-motif-frame" style={{ backgroundColor: 'var(--cb-forest)', color: '#f4f7f5' }}>
               <div className="flex items-center gap-2.5">
-                <AlertOctagon className="w-6 h-6 text-emerald-400 shrink-0" />
+                <AlertOctagon className="w-6 h-6 shrink-0" style={{ color: 'var(--cb-amber)' }} />
                 <div>
                   <h4 className="font-bold text-base text-white tracking-tight">
                     Red Flag Emergency Symptoms &mdash; Immediate Protocol
                   </h4>
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs" style={{ color: '#cde2d8' }}>
                     Seek emergency medical evaluation if any of these warning signs appear:
                   </p>
                 </div>
@@ -791,11 +832,11 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 {carePlan.red_flags.map((rf) => (
-                  <div key={rf.id} className="p-3.5 bg-slate-800/90 rounded-lg border border-slate-700/80 text-xs flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
+                  <div key={rf.id} className="p-3.5 text-xs flex items-start gap-2.5" style={{ backgroundColor: 'var(--cb-forest-mid)' }}>
+                    <span className="w-2 h-2 mt-1.5 shrink-0" style={{ backgroundColor: 'var(--cb-amber)' }} />
                     <div>
                       <strong className="text-white block">{rf.symptom}</strong>
-                      <span className="text-[11px] text-slate-300">{rf.action_required}</span>
+                      <span className="text-xs" style={{ color: '#cde2d8' }}>{rf.action_required}</span>
                     </div>
                   </div>
                 ))}
@@ -808,31 +849,33 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
       {/* Lightbox Zoom Modal */}
       {isZoomModalOpen && documentImageUrl && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(7, 25, 19, 0.85)' }}
           onClick={() => setIsZoomModalOpen(false)}
         >
           <div
-            className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl"
+            className="cb-panel max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
-                <Eye className="w-4 h-4 text-emerald-700" />
+            <div className="p-4 border-b flex items-center justify-between" style={{ backgroundColor: 'var(--cb-surface)', borderColor: 'var(--border-subtle)' }}>
+              <span className="text-xs font-bold flex items-center gap-2" style={{ color: 'var(--cb-ink)' }}>
+                <Eye className="w-4 h-4" style={{ color: 'var(--cb-accent-text)' }} />
                 Original Prescription Inspection
               </span>
               <button
                 type="button"
                 onClick={() => setIsZoomModalOpen(false)}
-                className="p-1 rounded-md text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="p-1 cursor-pointer"
+                style={{ color: 'var(--cb-muted)' }}
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-4 overflow-auto flex items-center justify-center bg-slate-100">
+            <div className="p-4 overflow-auto flex items-center justify-center" style={{ backgroundColor: 'var(--cb-ground)' }}>
               <img
                 src={documentImageUrl}
                 alt="Enlarged Prescription Slip"
-                className="max-h-[75vh] w-auto object-contain rounded"
+                className="max-h-[75vh] w-auto object-contain"
               />
             </div>
           </div>
