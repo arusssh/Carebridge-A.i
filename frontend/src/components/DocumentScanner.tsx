@@ -1,6 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Upload,
+  Camera,
+  FileText,
+  Check,
+  X,
   CheckCircle,
   AlertCircle,
   ArrowRight,
@@ -80,6 +84,8 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
   const [serverHasVision, setServerHasVision] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const progressTimersRef = useRef<number[]>([]);
 
@@ -272,237 +278,368 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
     setSelectedFile(null);
     setPreviewUrl(null);
     setIsSampleSlip(false);
-    fileInputRef.current?.click();
   };
 
   return (
-    <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 space-y-6">
-      {/* Header */}
+    <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 flex flex-col gap-6">
+      {/* Hidden file inputs so phone users get a direct Photo vs PDF choice */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,.txt,image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept=".pdf,.txt"
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+          e.target.value = '';
+        }}
+      />
+
+      {/* Calm Header — one title, one sentence, status + sample link */}
       <div
-        className="border-b pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3"
+        className="border-b pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4"
         style={{ borderColor: 'var(--border-subtle)' }}
       >
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
           <h1
-            className="text-2xl sm:text-3xl font-extrabold tracking-tight"
-            style={{ color: 'var(--cb-ink)' }}
+            className="text-2xl sm:text-3xl font-extrabold"
+            style={{ color: 'var(--cb-ink)', letterSpacing: '-0.025em', lineHeight: 1.12 }}
           >
-            Document &amp; Prescription Scanner
+            Scan a prescription
           </h1>
-          <p className="text-sm leading-relaxed max-w-2xl" style={{ color: 'var(--cb-muted)' }}>
-            Upload hospital discharge PDFs, typed prescriptions, or clinic photos. Each medicine is cross-checked against Indian &amp; OpenFDA references — verify handwritten slips against your pharmacy strip.
+          <p className="text-sm sm:text-[15px]" style={{ color: 'var(--cb-muted)', maxWidth: '52ch', lineHeight: 1.55 }}>
+            Upload a clear photo or PDF. We check every medicine and flag anything unclear for you to confirm.
           </p>
         </div>
 
-        <span className="cb-badge-ok inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold shrink-0 self-start sm:self-auto">
-          <CheckCircle className="w-3.5 h-3.5" />
-          <span>OCR Ready</span>
-        </span>
-      </div>
-
-      {/* Upload Dropzone Card */}
-      <div className="cb-panel p-6 sm:p-8 space-y-6">
-        <div
-          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
-          className="border-2 border-dashed p-8 sm:p-12 text-center cursor-pointer transition flex flex-col items-center justify-center space-y-3"
-          style={{
-            borderColor: isDragging ? 'var(--cb-forest)' : '#9eb5aa',
-            backgroundColor: isDragging ? 'var(--cb-teal-tint)' : 'var(--cb-ground)'
-          }}
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,.txt,image/png,image/jpeg,image/webp"
-            className="hidden"
-            onChange={(e) => {
-              if (e.target.files && e.target.files[0]) {
-                handleFile(e.target.files[0]);
-              }
-              e.target.value = '';
-            }}
-          />
-
-          <div
-            className="w-12 h-12 flex items-center justify-center"
-            style={{ backgroundColor: 'var(--cb-forest)', color: '#34d399' }}
-          >
-            <Upload className="w-5 h-5" />
-          </div>
-
-          <div>
-            <p className="text-sm font-bold" style={{ color: 'var(--cb-ink)' }}>
-              Drag and drop discharge PDF, prescription photo, or clinical note
-            </p>
-            <p className="text-xs mt-1" style={{ color: 'var(--cb-muted)' }}>
-              Supports PDF, PNG, JPG, WEBP, or TXT &bull; Automatic non-medical document rejection
-            </p>
-          </div>
-
-          <span className="cb-btn-secondary px-4 py-2 text-xs font-bold">
-            Select Document File
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <span className="cb-badge-ok inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold">
+            <CheckCircle className="w-3.5 h-3.5" />
+            <span>OCR Ready</span>
           </span>
-        </div>
-
-        {/* Sample Prescription Link */}
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t text-xs"
-          style={{ borderColor: 'var(--border-subtle)', color: 'var(--cb-muted)' }}
-        >
-          <span>Want to preview the full care plan workflow first?</span>
           <button
             type="button"
             onClick={loadSamplePrescription}
-            className="cb-text-link font-bold flex items-center gap-1.5 cursor-pointer bg-transparent border-0 p-0"
-            style={{ color: 'var(--cb-accent-text)' }}
+            className="cb-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold cursor-pointer"
           >
-            <Stethoscope className="w-4 h-4" />
-            <span>Load Sample Clinic Prescription Slip</span>
+            <Stethoscope className="w-3.5 h-3.5" style={{ color: 'var(--cb-accent-text)' }} />
+            <span>Try Sample Slip</span>
           </button>
         </div>
+      </div>
 
-        {/* Selected File Action Row */}
-        {selectedFile && (
-          <div className="cb-panel-muted p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="p-2 shrink-0" style={{ backgroundColor: '#ffffff', color: 'var(--cb-accent-text)' }}>
-                <FileCheck className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold truncate" style={{ color: 'var(--cb-ink)' }}>
-                  {selectedFile.name}
-                  {isSampleSlip && (
-                    <span className="ml-2 font-semibold" style={{ color: 'var(--cb-accent-text)' }}>
-                      (Sample)
-                    </span>
-                  )}
-                </p>
-                <p className="text-xs tabular-nums" style={{ color: 'var(--cb-muted)' }}>
-                  {(selectedFile.size / 1024).toFixed(1)} KB &bull; {selectedFile.type || 'Document'}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleProcessScan}
-              disabled={isProcessing}
-              className="cb-btn-accent tactile-btn inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-extrabold disabled:opacity-50 cursor-pointer shrink-0"
+      {/* Main Split Clinical Desk — Upload left, Guidance / Live Preview right */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* LEFT: Upload Desk or Active Selected File */}
+        <div className="lg:col-span-7 cb-panel p-6 sm:p-8 flex flex-col gap-5">
+          {!selectedFile ? (
+            <div
+              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+              className="flex-1 min-h-[300px] border-2 border-dashed p-6 sm:p-10 text-center transition flex flex-col items-center justify-center gap-5"
+              style={{
+                borderColor: isDragging ? 'var(--cb-forest)' : '#a9beb4',
+                backgroundColor: isDragging ? 'var(--cb-teal-tint)' : 'var(--cb-ground)'
+              }}
             >
-              {isProcessing ? (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Scanning...</span>
-                </>
-              ) : (
-                <>
-                  <span>Validate &amp; Extract Care Plan</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </div>
-        )}
-
-        {/* Live OCR Progress */}
-        {isProcessing && (
-          <div
-            className="p-4 space-y-2"
-            style={{ backgroundColor: 'var(--cb-teal-tint)', color: 'var(--cb-ink)' }}
-          >
-            <div className="flex items-center justify-between gap-2 text-xs font-bold">
-              <span className="flex items-center gap-2">
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>{processingStep}</span>
-              </span>
-              <span className="tabular-nums">{ocrProgress}%</span>
-            </div>
-            <div className="w-full h-2 overflow-hidden" style={{ backgroundColor: 'rgba(13, 31, 24, 0.16)' }}>
               <div
-                className="h-full transition-all duration-500 ease-out"
-                style={{ width: `${ocrProgress}%`, backgroundColor: 'var(--cb-forest)' }}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Inline Invalid Document / Busy / Scan Error Alert */}
-        {errorMsg && (
-          <div
-            ref={resultRef}
-            role="alert"
-            className="p-4 sm:p-5 flex items-start gap-3 text-sm"
-            style={{
-              backgroundColor: errorType === 'retryable' ? '#fffbeb' : '#fef2f2',
-              border: `1px solid ${errorType === 'retryable' ? '#d97706' : '#dc2626'}`,
-              color: errorType === 'retryable' ? '#78350f' : '#7f1d1d'
-            }}
-          >
-            {errorType === 'invalid' ? (
-              <FileWarning className="w-5 h-5 shrink-0 mt-0.5" style={{ color: '#b91c1c' }} />
-            ) : (
-              <AlertCircle
-                className="w-5 h-5 shrink-0 mt-0.5"
-                style={{ color: errorType === 'retryable' ? '#b45309' : '#b91c1c' }}
-              />
-            )}
-            <div className="space-y-2.5 flex-1 min-w-0">
-              <div className="space-y-1">
-                <p className="font-extrabold text-sm">
-                  {errorType === 'invalid'
-                    ? 'Invalid Document'
-                    : errorType === 'retryable'
-                      ? 'Scanner Temporarily Busy'
-                      : 'Unable to Scan Document'}
-                </p>
-                <p className="text-xs leading-relaxed break-words">{errorMsg}</p>
+                className="w-12 h-12 flex items-center justify-center"
+                style={{ backgroundColor: 'var(--cb-forest)', color: '#34d399' }}
+              >
+                <Upload className="w-5 h-5" />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {errorType !== 'invalid' && selectedFile && (
-                  <button
-                    type="button"
-                    onClick={handleProcessScan}
-                    className="cb-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold cursor-pointer"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Retry Scan</span>
-                  </button>
-                )}
+
+              <div className="flex flex-col gap-1.5">
+                <p className="text-base font-bold" style={{ color: 'var(--cb-ink)', lineHeight: 1.3 }}>
+                  Drop your prescription or PDF here
+                </p>
+                <p className="text-sm" style={{ color: 'var(--cb-muted)', lineHeight: 1.5 }}>
+                  Or choose how you want to add it
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 w-full">
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="cb-btn-primary tactile-btn inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] text-sm font-bold cursor-pointer"
+                >
+                  <Camera className="w-4 h-4" />
+                  <span>Upload Photo</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => pdfInputRef.current?.click()}
+                  className="cb-btn-secondary inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] text-sm font-bold cursor-pointer"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>Upload PDF</span>
+                </button>
+              </div>
+
+              <p className="text-xs" style={{ color: 'var(--cb-muted)' }}>
+                Supports JPG, PNG, WEBP, PDF, or TXT
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-5 flex-1">
+              {/* Selected File Summary */}
+              <div className="cb-panel-muted p-4 sm:p-5 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2.5 shrink-0" style={{ backgroundColor: '#ffffff', color: 'var(--cb-accent-text)' }}>
+                    <FileCheck className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0 flex flex-col gap-0.5">
+                    <p className="text-sm font-bold truncate" style={{ color: 'var(--cb-ink)' }}>
+                      {selectedFile.name}
+                      {isSampleSlip && (
+                        <span className="ml-2 font-semibold text-xs" style={{ color: 'var(--cb-accent-text)' }}>
+                          (Sample)
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-xs tabular-nums" style={{ color: 'var(--cb-muted)' }}>
+                      {(selectedFile.size / 1024).toFixed(1)} KB &bull; {selectedFile.type || 'Document'}
+                    </p>
+                  </div>
+                </div>
+
                 <button
                   type="button"
                   onClick={resetSelection}
-                  className="cb-btn-secondary px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                  disabled={isProcessing}
+                  className="cb-btn-secondary px-3 py-2 text-xs font-bold cursor-pointer shrink-0 disabled:opacity-50"
                 >
-                  Choose Another File
+                  Change file
                 </button>
               </div>
-            </div>
-          </div>
-        )}
 
-        {/* Image Preview */}
-        {previewUrl && (
-          <div className="cb-panel-muted p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--cb-ink)' }}>
-              <div className="flex items-center gap-1.5">
-                <Eye className="w-4 h-4" style={{ color: 'var(--cb-accent-text)' }} />
-                <span>Uploaded Document Preview</span>
+              {/* Primary Action */}
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={handleProcessScan}
+                  disabled={isProcessing}
+                  className="cb-btn-accent tactile-btn w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] text-sm font-extrabold disabled:opacity-60 cursor-pointer"
+                >
+                  {isProcessing ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      <span>Reading your document...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Validate &amp; Extract Care Plan</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+                {!isProcessing && !errorMsg && (
+                  <p className="text-xs text-center" style={{ color: 'var(--cb-muted)' }}>
+                    Usually takes 4&ndash;7 seconds. You&apos;ll review every medicine before saving.
+                  </p>
+                )}
               </div>
-              <span style={{ color: errorType === 'invalid' ? '#b91c1c' : 'var(--cb-accent-text)' }}>
-                {errorType === 'invalid' ? 'Rejected — Not a Prescription' : 'Ready to Validate'}
-              </span>
+
+              {/* Live OCR Progress */}
+              {isProcessing && (
+                <div
+                  className="p-4 flex flex-col gap-2.5"
+                  style={{ backgroundColor: 'var(--cb-teal-tint)', color: 'var(--cb-ink)' }}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                    <span className="flex items-center gap-2">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      <span>{processingStep}</span>
+                    </span>
+                    <span className="tabular-nums shrink-0">{ocrProgress}%</span>
+                  </div>
+                  <div className="w-full h-2 overflow-hidden" style={{ backgroundColor: 'rgba(13, 31, 24, 0.16)' }}>
+                    <div
+                      className="h-full transition-all duration-500 ease-out"
+                      style={{ width: `${ocrProgress}%`, backgroundColor: 'var(--cb-forest)' }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Inline Invalid Document / Busy / Scan Error Alert */}
+              {errorMsg && (
+                <div
+                  ref={resultRef}
+                  role="alert"
+                  className="p-4 sm:p-5 flex items-start gap-3 text-sm"
+                  style={{
+                    backgroundColor: errorType === 'retryable' ? '#fffbeb' : '#fef2f2',
+                    border: `1px solid ${errorType === 'retryable' ? '#d97706' : '#dc2626'}`,
+                    color: errorType === 'retryable' ? '#78350f' : '#7f1d1d'
+                  }}
+                >
+                  {errorType === 'invalid' ? (
+                    <FileWarning className="w-5 h-5 shrink-0 mt-0.5" style={{ color: '#b91c1c' }} />
+                  ) : (
+                    <AlertCircle
+                      className="w-5 h-5 shrink-0 mt-0.5"
+                      style={{ color: errorType === 'retryable' ? '#b45309' : '#b91c1c' }}
+                    />
+                  )}
+                  <div className="flex flex-col gap-3 flex-1 min-w-0">
+                    <div className="flex flex-col gap-1">
+                      <p className="font-extrabold text-sm">
+                        {errorType === 'invalid'
+                          ? 'Invalid Document'
+                          : errorType === 'retryable'
+                            ? 'Scanner Temporarily Busy'
+                            : 'Unable to Scan Document'}
+                      </p>
+                      <p className="text-xs break-words" style={{ lineHeight: 1.55 }}>{errorMsg}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {errorType !== 'invalid' && (
+                        <button
+                          type="button"
+                          onClick={handleProcessScan}
+                          className="cb-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Retry Scan</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="cb-btn-secondary px-3.5 py-2 text-xs font-bold cursor-pointer"
+                      >
+                        Choose Another File
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Subtle drop target hint to swap file */}
+              {!isProcessing && !errorMsg && (
+                <div
+                  onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={handleDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="mt-auto border border-dashed px-4 py-3 text-center text-xs cursor-pointer transition"
+                  style={{
+                    borderColor: isDragging ? 'var(--cb-forest)' : 'var(--border-subtle)',
+                    backgroundColor: isDragging ? 'var(--cb-teal-tint)' : 'transparent',
+                    color: 'var(--cb-muted)'
+                  }}
+                >
+                  Wrong file? Drop another photo/PDF here or click to replace.
+                </div>
+              )}
             </div>
-            <img
-              src={previewUrl}
-              alt="Uploaded document preview"
-              className="max-h-72 mx-auto object-contain bg-white border"
-              style={{ borderColor: 'var(--border-subtle)' }}
-            />
-          </div>
-        )}
+          )}
+        </div>
+
+        {/* RIGHT: Calm Guide (before upload) or Live Preview (after upload) */}
+        <aside className="lg:col-span-5 flex flex-col">
+          {!selectedFile ? (
+            <div
+              className="flex-1 p-6 sm:p-7 flex flex-col justify-between gap-6"
+              style={{ backgroundColor: 'var(--cb-surface)', border: '1px solid var(--border-subtle)' }}
+            >
+              <div className="flex flex-col gap-4">
+                <h2 className="text-base font-extrabold" style={{ color: 'var(--cb-ink)', lineHeight: 1.25 }}>
+                  For best results
+                </h2>
+
+                <ul className="list-none p-0 m-0 flex flex-col gap-3 text-sm" style={{ color: 'var(--cb-ink)', lineHeight: 1.45 }}>
+                  <li className="flex items-start gap-2.5">
+                    <span className="p-0.5 mt-0.5 shrink-0" style={{ backgroundColor: 'var(--cb-teal-tint)', color: 'var(--cb-accent-text)' }}>
+                      <Check className="w-3.5 h-3.5" />
+                    </span>
+                    <span>Take the photo flat in bright, even light</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="p-0.5 mt-0.5 shrink-0" style={{ backgroundColor: 'var(--cb-teal-tint)', color: 'var(--cb-accent-text)' }}>
+                      <Check className="w-3.5 h-3.5" />
+                    </span>
+                    <span>Keep the doctor header and all medicines visible</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="p-0.5 mt-0.5 shrink-0" style={{ backgroundColor: 'var(--cb-amber)', color: '#1a1608' }}>
+                      <X className="w-3.5 h-3.5" />
+                    </span>
+                    <span>Avoid blur, angled shots, or heavy shadows</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="p-4 flex flex-col gap-2.5" style={{ backgroundColor: '#ffffff' }}>
+                <p className="text-xs font-extrabold" style={{ color: 'var(--cb-ink)' }}>
+                  What happens next
+                </p>
+                <div className="flex flex-col gap-1.5 text-xs" style={{ color: 'var(--cb-muted)', lineHeight: 1.5 }}>
+                  <p><strong style={{ color: 'var(--cb-ink)' }}>1. Filter</strong> — blocks non-medical files automatically</p>
+                  <p><strong style={{ color: 'var(--cb-ink)' }}>2. Decode</strong> — checks Indian &amp; OpenFDA medicine uses</p>
+                  <p><strong style={{ color: 'var(--cb-ink)' }}>3. Confirm</strong> — review side-by-side before saving</p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 cb-panel-muted p-5 sm:p-6 flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold" style={{ color: 'var(--cb-ink)' }}>
+                <div className="flex items-center gap-1.5">
+                  <Eye className="w-4 h-4 shrink-0" style={{ color: 'var(--cb-accent-text)' }} />
+                  <span>Document Preview</span>
+                </div>
+                <span style={{ color: errorType === 'invalid' ? '#b91c1c' : 'var(--cb-accent-text)' }}>
+                  {errorType === 'invalid' ? 'Not a Prescription' : 'Ready to Validate'}
+                </span>
+              </div>
+
+              {previewUrl ? (
+                <div className="flex-1 flex items-center justify-center bg-white border p-3" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <img
+                    src={previewUrl}
+                    alt="Uploaded document preview"
+                    className="max-h-[340px] w-full object-contain"
+                  />
+                </div>
+              ) : (
+                <div
+                  className="flex-1 min-h-[220px] flex flex-col items-center justify-center gap-3 p-6 text-center bg-white border"
+                  style={{ borderColor: 'var(--border-subtle)' }}
+                >
+                  <FileText className="w-8 h-8" style={{ color: 'var(--cb-accent-text)' }} />
+                  <p className="text-sm font-bold" style={{ color: 'var(--cb-ink)' }}>
+                    {selectedFile.name}
+                  </p>
+                  <p className="text-xs" style={{ color: 'var(--cb-muted)', maxWidth: '28ch', lineHeight: 1.5 }}>
+                    PDF and text files are read directly on the server when you click Validate.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );
