@@ -179,7 +179,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   const [activeFolderIdx, setActiveFolderIdx] = useState<number>(0);
   const [guardIdx, setGuardIdx] = useState<number>(0);
+  const [isScrolled, setIsScrolled] = useState<boolean>(false);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     const el = rootRef.current;
@@ -214,10 +222,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       className="cb-landing min-h-[100svh] flex flex-col"
       style={{ backgroundColor: 'var(--cb-forest)', color: 'var(--cb-ground)' }}
     >
-      {/* Top Bar — plain, shared margin, zero chrome or glass */}
+      {/* Sticky Top Bar — solid forest surface, tightens subtly once scrolled */}
       <header
-        style={{ paddingInline: 'var(--cb-margin)', paddingBlock: '1.35rem' }}
-        className="w-full"
+        className="sticky top-0 z-40 w-full transition-colors duration-200"
+        style={{
+          paddingInline: 'var(--cb-margin)',
+          paddingBlock: isScrolled ? '0.9rem' : '1.35rem',
+          backgroundColor: isScrolled ? 'var(--cb-forest-deep)' : 'var(--cb-forest)',
+          borderBottom: isScrolled ? '1px solid #184235' : '1px solid transparent',
+          transition: 'background-color 220ms var(--ease-ui), padding-block 220ms var(--ease-ui), border-color 220ms var(--ease-ui)'
+        }}
       >
         <div className="cb-container flex items-center justify-between gap-4">
           <a
@@ -469,6 +483,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {/* SECTION 1 — STAGES AS ONE PROPORTIONAL BAR (#method) */}
         <section
           id="method"
+          className="scroll-mt-20"
           style={{
             backgroundColor: 'var(--cb-ground)',
             color: 'var(--cb-ink)',
@@ -608,6 +623,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {/* SECTION 2 — ONE CONTROL BLOWN UP: LIVE PARACETAMOL CEILING GUARD (#guard) */}
         <section
           id="guard"
+          className="scroll-mt-20"
           style={{
             backgroundColor: 'var(--cb-forest-mid)',
             color: '#f4f7f5',
@@ -726,6 +742,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {/* SECTION 3 — BUILT-IN SAFETY & ILLNESS CROSS-CHECK (#safety) */}
         <section
           id="safety"
+          className="scroll-mt-20"
           style={{
             backgroundColor: 'var(--cb-surface)',
             color: 'var(--cb-ink)',
@@ -820,6 +837,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {/* SECTION 4 — STICKY ACCORDION OF FILLED TILES (#faq) */}
         <section
           id="faq"
+          className="scroll-mt-20"
           style={{
             backgroundColor: 'var(--cb-ground)',
             color: 'var(--cb-ink)',
@@ -829,7 +847,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         >
           <div className="cb-container">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-              <div className="lg:col-span-4 lg:sticky lg:top-10 flex flex-col gap-4 cb-reveal">
+              <div className="lg:col-span-4 lg:sticky lg:top-28 flex flex-col gap-4 cb-reveal">
                 <h2
                   className="font-extrabold"
                   style={{

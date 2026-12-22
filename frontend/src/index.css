@@ -219,6 +219,10 @@ p {
 
 /* Progressive Scroll Choreography (safe when JS off or reduced-motion) */
 @media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
   html.js .cb-reveal {
     opacity: 0;
     transform: translateY(20px);
