@@ -34,6 +34,13 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
   const [serverHasVision, setServerHasVision] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (errorMsg && resultRef.current) {
+      resultRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [errorMsg]);
 
   useEffect(() => {
     fetchGeminiConfig()
@@ -204,42 +211,6 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
         </span>
       </div>
 
-      {/* Invalid Document / Scan Error Alert */}
-      {errorMsg && (
-        <div
-          role="alert"
-          className="p-4 sm:p-5 flex items-start gap-3 text-sm"
-          style={{
-            backgroundColor: '#fef2f2',
-            border: '1px solid #dc2626',
-            color: '#7f1d1d'
-          }}
-        >
-          {errorType === 'invalid' ? (
-            <FileWarning className="w-5 h-5 shrink-0 mt-0.5" style={{ color: '#b91c1c' }} />
-          ) : (
-            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" style={{ color: '#b91c1c' }} />
-          )}
-          <div className="space-y-2.5 flex-1">
-            <div className="space-y-1">
-              <p className="font-extrabold text-sm" style={{ color: '#7f1d1d' }}>
-                {errorType === 'invalid' ? 'Invalid Document' : 'Unable to Scan Document'}
-              </p>
-              <p className="text-xs leading-relaxed" style={{ color: '#7f1d1d' }}>
-                {errorMsg}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={resetSelection}
-              className="cb-btn-secondary px-3.5 py-1.5 text-xs font-bold cursor-pointer"
-            >
-              Choose Another File
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Upload Dropzone Card */}
       <div className="cb-panel p-6 sm:p-8 space-y-6">
         <div
@@ -369,6 +340,43 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
           </div>
         )}
 
+        {/* Inline Invalid Document / Scan Error Alert (shown right where user clicked) */}
+        {errorMsg && (
+          <div
+            ref={resultRef}
+            role="alert"
+            className="p-4 sm:p-5 flex items-start gap-3 text-sm"
+            style={{
+              backgroundColor: '#fef2f2',
+              border: '1px solid #dc2626',
+              color: '#7f1d1d'
+            }}
+          >
+            {errorType === 'invalid' ? (
+              <FileWarning className="w-5 h-5 shrink-0 mt-0.5" style={{ color: '#b91c1c' }} />
+            ) : (
+              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" style={{ color: '#b91c1c' }} />
+            )}
+            <div className="space-y-2.5 flex-1">
+              <div className="space-y-1">
+                <p className="font-extrabold text-sm" style={{ color: '#7f1d1d' }}>
+                  {errorType === 'invalid' ? 'Invalid Document' : 'Unable to Scan Document'}
+                </p>
+                <p className="text-xs leading-relaxed" style={{ color: '#7f1d1d' }}>
+                  {errorMsg}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={resetSelection}
+                className="cb-btn-secondary px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+              >
+                Choose Another File
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Image Preview */}
         {previewUrl && (
           <div className="cb-panel-muted p-4 space-y-2">
@@ -377,7 +385,9 @@ export const DocumentScanner: React.FC<DocumentScannerProps> = ({
                 <Eye className="w-4 h-4" style={{ color: 'var(--cb-accent-text)' }} />
                 <span>Uploaded Document Preview</span>
               </div>
-              <span style={{ color: 'var(--cb-accent-text)' }}>Ready to Validate</span>
+              <span style={{ color: errorType === 'invalid' ? '#b91c1c' : 'var(--cb-accent-text)' }}>
+                {errorType === 'invalid' ? 'Rejected — Not a Prescription' : 'Ready to Validate'}
+              </span>
             </div>
             <img
               src={previewUrl}
