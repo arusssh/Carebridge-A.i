@@ -11,10 +11,10 @@ interface BrandLogoProps {
 }
 
 const SIZE_DIMENSIONS = {
-  sm: { width: 32, height: 28, textSize: 'var(--step-small, 1rem)' },
-  md: { width: 40, height: 35, textSize: 'var(--step-body, 1.1875rem)' },
-  lg: { width: 52, height: 46, textSize: '1.375rem' },
-  xl: { width: 64, height: 56, textSize: '1.75rem' }
+  sm: { width: 29, height: 26, textSize: 'var(--step-small, 1rem)' },
+  md: { width: 36, height: 32, textSize: 'var(--step-body, 1.1875rem)' },
+  lg: { width: 47, height: 42, textSize: '1.375rem' },
+  xl: { width: 59, height: 52, textSize: '1.75rem' }
 };
 
 /**
@@ -40,11 +40,11 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   const taglineColor = isDark ? '#9ab8aa' : '#475569';
 
   return (
-    <span className={`inline-flex items-center gap-3 ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 ${className}`}>
       <svg
         width={dims.width}
         height={dims.height}
-        viewBox="0 0 64 56"
+        viewBox="2 4 54 48"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
