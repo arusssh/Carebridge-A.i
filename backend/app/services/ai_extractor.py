@@ -227,7 +227,22 @@ class AIExtractor:
         Segments text by clinical headings and applies entity pattern matchers for both
         hospital discharge summaries and outpatient handwritten doctor prescriptions.
         """
-        lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
+        # Strip accidental JSON preambles & Markdown symbols before line parsing
+        cleaned_raw = re.sub(
+            r"```(?:json)?\s*\{[^}]*\"is_medical_document\"[^}]*\}\s*```",
+            "",
+            raw_text,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        lines = []
+        for raw_line in cleaned_raw.splitlines():
+            s = raw_line.strip()
+            if not s or s.startswith("```"):
+                continue
+            s = re.sub(r"^#{1,6}\s*", "", s)
+            s = s.replace("**", "").strip()
+            if s:
+                lines.append(s)
 
         # Metadata extraction
         detected_patient = patient_name or "Patient"
@@ -291,20 +306,32 @@ class AIExtractor:
             )
 
             if is_header_candidate:
-                if any(k in line_upper for k in ["MEDICATION", "PRESCRIPTION", "DRUGS", "DISCHARGE MEDS", "CURRENT MEDS", "RX", "R/", "TREATMENT"]):
+                stripped_header = re.sub(r"[:\-\s]+$", "", line_upper).strip()
+                if stripped_header in {
+                    "MEDICATION", "MEDICATIONS", "MEDS", "DISCHARGE MEDICATIONS",
+                    "DISCHARGE MEDS", "CURRENT MEDS", "DRUGS", "RX", "RX:", "R/", "R/X",
+                    "TREATMENT", "PRESCRIPTION", "PRESCRIBED MEDICATIONS", "MEDICATIONS (RX)",
+                } or re.match(r"^(?:DISCHARGE\s+|CURRENT\s+|PRESCRIBED\s+)?MEDICATIONS?\s*\(?RX\)?$", stripped_header):
                     current_section = "MEDS"
                     continue
-                elif any(k in line_upper for k in ["APPOINTMENT", "FOLLOW-UP SCHEDULE", "UPCOMING VISITS", "FOLLOW UP", "REVIEW"]):
+                elif stripped_header in {
+                    "APPOINTMENT", "APPOINTMENTS", "APPOINTMENTS & FOLLOW-UP",
+                    "FOLLOW-UP SCHEDULE", "FOLLOW UP SCHEDULE", "UPCOMING VISITS",
+                    "FOLLOW UP", "FOLLOW-UP", "REVIEW", "SPECIALIST REFERRAL", "SPECIALIST REFERRAL / NOTES",
+                } or "FOLLOW-UP" in stripped_header or "FOLLOW UP" in stripped_header:
                     current_section = "APPOINTMENTS"
                     continue
-                elif any(k in line_upper for k in ["CARE TASK", "MONITORING", "TESTING", "REHABILITATION", "ADVISE", "ADVICE", "INVESTIGATION", "PLAN"]):
+                elif any(k in stripped_header for k in ["CARE TASK", "MONITORING", "TESTING", "REHABILITATION", "ADVISE", "ADVICE", "INVESTIGATION", "CARE PLAN"]):
                     current_section = "TASKS"
                     continue
-                elif any(k in line_upper for k in ["RED FLAG", "DANGER SIGN", "EMERGENCY", "WATCH FOR"]):
+                elif any(k in stripped_header for k in ["RED FLAG", "DANGER SIGN", "EMERGENCY", "WATCH FOR"]):
                     current_section = "RED_FLAGS"
                     continue
-                elif any(k in line_upper for k in ["RESTRICTION", "PRECAUTION", "DIET & HYDRATION", "ACTIVITY LIMIT"]):
+                elif any(k in stripped_header for k in ["RESTRICTION", "PRECAUTION", "DIET & HYDRATION", "ACTIVITY LIMIT"]):
                     current_section = "RESTRICTIONS"
+                    continue
+                elif any(k in stripped_header for k in ["DIAGNOSIS", "CLINICAL NOTES", "TRANSCRIPTION", "FINDINGS", "PATIENT DETAILS"]):
+                    current_section = "GENERAL"
                     continue
 
             clean_line = re.sub(r"^\d+[\.\)]\s*", "", line).strip()
@@ -314,16 +341,16 @@ class AIExtractor:
             if not clean_line or len(clean_line) < 3:
                 continue
 
-            # Skip document metadata lines (patient name, diagnosis, facility, doctor name, discharge date)
-            if re.match(r"^(?:PATIENT(?:\s+NAME)?|NAME)\s*[:\-]?\s*[A-Za-z]", clean_line, re.IGNORECASE):
+            # Skip document metadata lines so headers never become fake medication cards
+            if re.match(r"^(?:PATIENT(?:\s+NAME)?|NAME|AGE|SEX|GENDER|AGE\s*/\s*SEX|DATE|DOB|TIME|MRN|REG(?:\.?\s*NO)?|PHONE|ADDRESS|FINDINGS?|SPECIALIST\s+REFERRAL|REFERRAL|NOTES?|CLINICAL\s+NOTES?|CLINICAL\s+PRESCRIPTION|TRANSCRIPTION|LAB\s+MARKERS?|HLA\s*B\s*27)\b", clean_line, re.IGNORECASE):
                 continue
-            if re.match(r"^(?:DIAGNOSIS|DIAGNOSES|IMPRESSION)\s*[:\-]?\s*", clean_line, re.IGNORECASE):
+            if re.match(r"^(?:DIAGNOSIS|DIAGNOSES|IMPRESSION|COMPLAINTS?|C/O)\b", clean_line, re.IGNORECASE):
                 continue
-            if re.match(r"^(?:HOSPITAL|FACILITY|CLINIC|CENTER)\s*[:\-]?\s*", clean_line, re.IGNORECASE):
+            if re.match(r"^(?:HOSPITAL|FACILITY|CLINIC|CENTER|DEPARTMENT)\b", clean_line, re.IGNORECASE):
                 continue
-            if re.match(r"^(?:ATTENDING|PHYSICIAN|SURGEON|PROVIDER)\s*[:\-]?\s*", clean_line, re.IGNORECASE):
+            if re.match(r"^(?:ATTENDING|PHYSICIAN|DOCTOR|SURGEON|PROVIDER|DR\.)\b", clean_line, re.IGNORECASE):
                 continue
-            if re.match(r"^(?:DISCHARGE\s+DATE)\s*[:\-]?\s*", clean_line, re.IGNORECASE):
+            if re.match(r"^(?:DISCHARGE\s+DATE|ADMISSION\s+DATE)\b", clean_line, re.IGNORECASE):
                 continue
 
             # Check if this line explicitly contains doctor advice / clinical task
@@ -342,6 +369,11 @@ class AIExtractor:
                 continue
 
             if current_section == "MEDS":
+                # Guard: ignore headings/labels that leak into MEDS section (e.g. "*DATE:", "Diagnosis:")
+                if clean_line.rstrip(":").strip().lower() in {"date", "name", "patient", "patient name", "age", "sex", "age/sex", "findings", "diagnosis", "notes", "attending physician", "specialist referral"}:
+                    continue
+                if re.match(r"^[A-Za-z\s/]+:$", clean_line):
+                    continue
                 med_item = cls._parse_medication_line(clean_line, line)
                 if med_item:
                     medications.append(med_item)
@@ -566,7 +598,8 @@ class AIExtractor:
             dosage = dosage or "As directed by physician"
             purpose_text = "Therapeutic prescription"
 
-        # Clean prefixes from medication name
+        # Clean prefixes and stray markdown from medication name
+        med_name = re.sub(r"[*#`]+", "", med_name).strip()
         med_name = re.sub(r"^(START|TAKE|CONTINUE|GIVE|TAB|TABLET|CAP|CAPSULE|SYP|SYRUP|INJ)\s+", "", med_name, flags=re.IGNORECASE).strip()
         if not med_name or len(med_name) < 2:
             return None
@@ -701,16 +734,106 @@ class AIExtractor:
 
     @classmethod
     def _build_care_plan_from_dict(cls, data: Dict[str, Any], raw_text: str, patient_name: Optional[str]) -> CarePlan:
+        def _s(val: Any, default: str = "") -> str:
+            if val is None:
+                return default
+            txt = str(val).replace("**", "").strip()
+            return txt if txt else default
+
+        def _opt(val: Any) -> Optional[str]:
+            if val is None:
+                return None
+            txt = str(val).replace("**", "").strip()
+            return txt or None
+
+        meds = []
+        for m in (data.get("medications") or []):
+            if not isinstance(m, dict):
+                continue
+            m_name = _s(m.get("name"))
+            if not m_name or re.match(r"^(?:patient|age|sex|date|diagnosis|findings?|physician|transcription|referral|notes?)\b", m_name, re.IGNORECASE):
+                continue
+            meds.append(MedicationItem(
+                name=m_name,
+                dosage=_s(m.get("dosage"), "UNKNOWN"),
+                frequency=_s(m.get("frequency"), "As directed by physician"),
+                route=_s(m.get("route"), "Oral"),
+                purpose=_opt(m.get("purpose")),
+                duration=_opt(m.get("duration")),
+                is_prn=bool(m.get("is_prn", False)),
+                source_snippet=_opt(m.get("source_snippet")),
+            ))
+
+        apts = []
+        for a in (data.get("appointments") or []):
+            if not isinstance(a, dict):
+                continue
+            prov = _s(a.get("provider_name"), _s(data.get("primary_physician"), "Attending Physician"))
+            apts.append(AppointmentItem(
+                provider_name=prov,
+                specialty=_opt(a.get("specialty")),
+                purpose=_s(a.get("purpose"), "Follow-up consultation"),
+                timeframe_description=_s(a.get("timeframe_description"), "As advised"),
+                target_day_offset=int(a["target_day_offset"]) if isinstance(a.get("target_day_offset"), (int, float)) else None,
+                prep_instructions=_opt(a.get("prep_instructions")),
+                source_snippet=_opt(a.get("source_snippet")),
+            ))
+
+        valid_cats = {c.value for c in TaskCategory}
+        valid_urg = {u.value for u in TaskUrgency}
+        valid_tod = {t.value for t in TimeOfDay}
+        tasks = []
+        for t in (data.get("tasks") or []):
+            if not isinstance(t, dict):
+                continue
+            title = _s(t.get("title"))
+            if not title:
+                continue
+            cat = _s(t.get("category"), "OTHER").upper()
+            urg = _s(t.get("urgency"), "ROUTINE").upper()
+            tod = _s(t.get("time_of_day"), "MORNING").upper()
+            tasks.append(CareTaskItem(
+                title=title,
+                description=_s(t.get("description"), title),
+                category=TaskCategory(cat) if cat in valid_cats else TaskCategory.OTHER,
+                urgency=TaskUrgency(urg) if urg in valid_urg else TaskUrgency.ROUTINE,
+                frequency=_s(t.get("frequency"), "Daily"),
+                time_of_day=TimeOfDay(tod) if tod in valid_tod else TimeOfDay.MORNING,
+                source_snippet=_opt(t.get("source_snippet")),
+            ))
+
+        rfs = [
+            RedFlagItem(
+                symptom=_s(r.get("symptom")),
+                action_required=_s(r.get("action_required"), "Seek urgent medical care."),
+                contact_target=_s(r.get("contact_target"), "Emergency Room"),
+                source_snippet=_opt(r.get("source_snippet")),
+            )
+            for r in (data.get("red_flags") or [])
+            if isinstance(r, dict) and _s(r.get("symptom"))
+        ]
+
+        rests = [
+            RestrictionItem(
+                category=_s(res.get("category"), "Precaution"),
+                description=_s(res.get("description")),
+                duration=_opt(res.get("duration")),
+                source_snippet=_opt(res.get("source_snippet")),
+            )
+            for res in (data.get("restrictions") or [])
+            if isinstance(res, dict) and _s(res.get("description"))
+        ]
+
         return CarePlan(
-            patient_name=data.get("patient_name") or patient_name or "Patient",
-            diagnosis_summary=data.get("diagnosis_summary", "Clinical Care Plan"),
-            hospital_name=data.get("hospital_name", "Regional Health"),
-            primary_physician=data.get("primary_physician", "Attending Physician"),
-            discharge_date=data.get("discharge_date", "Current Cycle"),
-            medications=[MedicationItem(**m) for m in data.get("medications", [])],
-            appointments=[AppointmentItem(**a) for a in data.get("appointments", [])],
-            tasks=[CareTaskItem(**t) for t in data.get("tasks", [])],
-            red_flags=[RedFlagItem(**r) for r in data.get("red_flags", [])],
-            restrictions=[RestrictionItem(**res) for res in data.get("restrictions", [])],
+            patient_name=_s(data.get("patient_name"), patient_name or "Patient"),
+            diagnosis_summary=_s(data.get("diagnosis_summary"), "Clinical Care Plan"),
+            hospital_name=_s(data.get("hospital_name"), "Not specified"),
+            primary_physician=_s(data.get("primary_physician"), "Attending Physician"),
+            discharge_date=_s(data.get("discharge_date"), "Current Cycle"),
+            medications=meds,
+            appointments=apts,
+            tasks=tasks,
+            red_flags=rfs,
+            restrictions=rests,
             raw_source_text=raw_text
         )

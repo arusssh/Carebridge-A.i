@@ -167,6 +167,26 @@ def validate_clinical_document(text: str) -> Dict[str, Any]:
     }
 
 
+def _clean_vision_text(text: str) -> str:
+    """Strips any accidental leading is_medical_document JSON block and Markdown styling."""
+    cleaned = text.strip()
+    cleaned = re.sub(
+        r"^```(?:json)?\s*\{[^}]*\"is_medical_document\"\s*:\s*true[^}]*\}\s*```\s*",
+        "",
+        cleaned,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    cleaned = re.sub(
+        r"^\{\s*\"is_medical_document\"\s*:\s*true[^}]*\}\s*",
+        "",
+        cleaned,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    cleaned = re.sub(r"^#{1,6}\s*", "", cleaned, flags=re.MULTILINE)
+    cleaned = cleaned.replace("**", "")
+    return cleaned.strip()
+
+
 def _parse_invalid_vision_json(text: str) -> Optional[Dict[str, Any]]:
     """Checks whether Gemini Vision returned a JSON rejection payload for a non-medical image."""
     stripped = text.strip()
@@ -550,7 +570,8 @@ class DocumentParser:
                     "selfie, blank page, or unrelated photo), respond ONLY with this exact JSON and nothing else:\n"
                     '{"is_medical_document": false, "detected_type": "<short description of what it actually is>", '
                     '"reason": "<one clear sentence explaining why it is not a medical document>"}\n\n'
-                    "STEP 2 — EXTRACT ONLY IF IT IS A GENUINE MEDICAL DOCUMENT:\n"
+                    "STEP 2 — IF IT IS A VALID MEDICAL DOCUMENT:\n"
+                    "Return PLAIN TEXT ONLY. Do NOT output any JSON block, do NOT output ``` code fences, and do NOT use Markdown (** or ###).\n"
                     "This may be an Indian hospital/clinic handwritten prescription (English or Hindi header).\n"
                     "- IGNORE pre-printed hospital sidebar ads, facility lists (e.g. Hindi 'सुविधाएं', '24 X 7 SERVICE', "
                     "list of surgeries/conditions printed on the letterhead margin), and blank checkboxes.\n"
@@ -559,9 +580,9 @@ class DocumentParser:
                     "- In Indian shorthand: T./Tab = Tablet, C./Cap = Capsule, Syp = Syrup, Inj = Injection, "
                     "OD = once daily, BD = twice daily, TDS = three times daily, HS = bedtime, morn = morning.\n"
                     "- Transcribe ONLY what is genuinely written. NEVER invent medicines or doses. If a cursive word or "
-                    "strength is genuinely unclear, keep the closest literal letters and add '[unclear]' beside it rather than guessing a random number.\n"
-                    "Format clearly with clinical sections where present: PATIENT NAME, DIAGNOSIS, ATTENDING PHYSICIAN, "
-                    "DISCHARGE MEDICATIONS, DAILY CARE TASKS, and FOLLOW-UP SCHEDULE."
+                    "strength is genuinely unclear, keep the closest literal letters and add '[unclear]' beside it.\n"
+                    "Use ONLY these exact plain-text section headers where present:\n"
+                    "PATIENT NAME:\nAGE/SEX:\nDATE:\nDIAGNOSIS:\nATTENDING PHYSICIAN:\nMEDICATIONS:\nCARE TASKS:\nFOLLOW-UP:"
                 )
 
                 models_to_try = _resolve_model_candidates(preferred_model)
@@ -591,6 +612,7 @@ class DocumentParser:
                         invalid_payload["filename"] = filename
                         return invalid_payload
 
+                    text = _clean_vision_text(text)
                     return {
                         "success": True,
                         "text": text,

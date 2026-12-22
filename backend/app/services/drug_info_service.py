@@ -216,13 +216,34 @@ _FAMILY_KEYWORDS: Dict[str, Tuple[str, ...]] = {
 _SUPPORTIVE_FAMILIES = {"gastric", "pain_ortho"}
 
 
+_NON_DRUG_QUERY_WORDS = {
+    "patient", "name", "age", "sex", "gender", "date", "dob", "physician", "doctor",
+    "diagnosis", "diagnoses", "findings", "clinical", "transcription", "prescription",
+    "referral", "specialist", "notes", "unrecognized", "hospital", "clinic", "address",
+    "phone", "reg", "unclear", "hla", "spondylitis", "ankylosing", "medication",
+}
+
+
 def _clean_drug_query(name: str) -> str:
-    cleaned = re.sub(r"^(?:tab\.?|tablet|cap\.?|capsule|syrup|syp\.?|inj\.?|injection|oint\.?|drops?|dr\.?)\s+", "", name.strip(), flags=re.IGNORECASE)
+    cleaned = re.sub(r"[*#`\[\]]+", " ", name.strip())
+    cleaned = re.sub(r"\bunclear\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"^(?:[tc]\.?|tab\.?|tablet|cap\.?|capsule|syrup|syp\.?|inj\.?|injection|oint\.?|drops?|dr\.?)\s+", "", cleaned.strip(), flags=re.IGNORECASE)
     cleaned = re.sub(r"\([^)]*\)", "", cleaned)
     cleaned = re.sub(r"\b\d+(?:\.\d+)?\s*(?:mg|mcg|ml|g|iu|units|puffs?)\b", "", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"[^A-Za-z\s\-]", " ", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned
+
+
+def _is_plausible_drug_query(clean: str) -> bool:
+    if not clean or len(clean) < 3:
+        return False
+    tokens = {t.lower() for t in clean.split() if len(t) >= 2}
+    if not tokens or (tokens and tokens <= _NON_DRUG_QUERY_WORDS):
+        return False
+    if any(t in _NON_DRUG_QUERY_WORDS for t in tokens) and len(tokens) <= 3:
+        return False
+    return True
 
 
 def _trim_clinical_text(raw: str, max_len: int = 210) -> str:
@@ -284,6 +305,12 @@ def _lookup_openfda(query: str) -> Optional[Dict[str, Optional[str]]]:
             _OPENFDA_CACHE[cache_key] = {}
             return None
 
+        # Reject unverified homeopathic products returned for noisy strings like "DATE"
+        combined_low = f"{treats} {warning or ''}".lower()
+        if "homeopathic practice" in combined_low or "not fda evaluated" in combined_low:
+            _OPENFDA_CACHE[cache_key] = {}
+            return None
+
         info = {
             "treats_illness": treats,
             "key_warning": warning,
@@ -305,6 +332,13 @@ def lookup_drug_info(name: str) -> Dict[str, Optional[str]]:
     """
     clean = _clean_drug_query(name)
     low = clean.lower()
+
+    if not _is_plausible_drug_query(clean):
+        return {
+            "treats_illness": None,
+            "key_warning": None,
+            "source": None,
+        }
 
     # 1. Exact keyword match in curated plain-English reference table
     for key, (treats, warn) in _REFERENCE_DRUG_INFO.items():

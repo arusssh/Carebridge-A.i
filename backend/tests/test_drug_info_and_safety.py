@@ -173,3 +173,83 @@ def test_editing_medication_name_refreshes_drug_info_immediately():
     assert "inflammation" in updated_med["treats_illness"].lower()
     assert updated_med["drug_info_source"] == "CareBridge Reference"
     assert updated_med["clarification_note"] is None
+
+
+def test_markdown_vision_preamble_never_creates_header_medications():
+    from backend.app.services.document_parser import _clean_vision_text
+    from backend.app.services.ai_extractor import AIExtractor
+
+    dirty_vision_output = '''```json
+{
+  "is_medical_document": true,
+  "detected_type": "Handwritten OPD Medical Prescription Slip",
+  "reason": "Signed physician prescription."
+}
+```
+
+### **Clinical Prescription Transcription**
+
+**PATIENT NAME**: Hament
+**AGE/SEX**: 21y/m
+**DATE**: 23 NOV 2023
+**ATTENDING PHYSICIAN**: Dr. Ashwamesh Singh Balyan
+
+### **DIAGNOSIS & CLINICAL NOTES**
+**Findings**:
+HLA B27 (+)
+Ankylosing Spondylitis
+**Specialist Referral / Notes**: Dr Sandeep Grover
+
+### **MEDICATIONS**
+1. Tab. Prednisone 8 [unclear] (B.D.)
+2. Tab. Pregabalin 100mg BD
+3. Tab. Shelcal M OD
+'''
+    cleaned = _clean_vision_text(dirty_vision_output)
+    assert "is_medical_document" not in cleaned
+    assert "###" not in cleaned
+    assert "**" not in cleaned
+
+    res = client.post("/api/ingest", json={"raw_text": dirty_vision_output})
+    assert res.status_code == 200
+    med_names = [m["name"].lower() for m in res.json()["care_plan"]["medications"]]
+    assert len(med_names) == 3
+    for bad in ["patient", "age/sex", "date", "physician", "transcription", "findings", "hla", "spondylitis", "specialist", "unrecognized"]:
+        assert not any(bad in n for n in med_names), f"Header leaked as med: {bad} in {med_names}"
+    assert any("prednisone" in n for n in med_names)
+    assert any("pregabalin" in n for n in med_names)
+    assert any("shelcal" in n for n in med_names)
+
+
+def test_gemini_json_with_null_fields_never_crashes_builder():
+    from backend.app.services.ai_extractor import AIExtractor
+
+    plan = AIExtractor._build_care_plan_from_dict(
+        {
+            "patient_name": "Hament",
+            "diagnosis_summary": None,
+            "hospital_name": None,
+            "primary_physician": "Dr. Ashwamesh Singh Balyan",
+            "discharge_date": None,
+            "medications": [
+                {"name": "**Tab. Shelcal M**", "dosage": None, "frequency": None, "route": None, "purpose": None},
+                {"name": "**DATE**", "dosage": None, "frequency": None, "route": None},
+            ],
+            "appointments": [{"provider_name": None, "purpose": None, "timeframe_description": None}],
+            "tasks": [{"title": None, "description": "skip me"}],
+        },
+        raw_text="sample",
+        patient_name="Hament",
+    )
+    assert len(plan.medications) == 1
+    assert plan.medications[0].name == "Tab. Shelcal M"
+    assert plan.medications[0].dosage == "UNKNOWN"
+    assert plan.medications[0].route == "Oral"
+    assert len(plan.tasks) == 0
+
+
+def test_non_drug_query_rejected_by_drug_lookup():
+    assert lookup_drug_info("**DATE")["treats_illness"] is None
+    assert lookup_drug_info("**PATIENT NAME")["treats_illness"] is None
+    assert lookup_drug_info("HLA B27 (+)")["treats_illness"] is None
+    assert lookup_drug_info("Ankylosing Spondylitis")["treats_illness"] is None

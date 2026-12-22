@@ -531,6 +531,7 @@ export const ValidationReview: React.FC<ValidationReviewProps> = ({
                         med.clarification_note &&
                         med.clarification_note !== med.diagnosis_mismatch_warning &&
                         !med.clarification_note.toLowerCase().includes('not found in our medicine reference') &&
+                        !med.clarification_note.toLowerCase().includes('could not be matched to a verified medicine reference') &&
                         !med.clarification_note.toLowerCase().includes('could not be matched confidently') && (
                           <div className="mt-3 p-3 bg-[#e6eee9] border border-[#b8cbc1] text-xs space-y-1 break-words">
                             <div className="font-bold text-[#0d1f18] flex items-center gap-1.5">
