@@ -174,7 +174,7 @@ export interface MetricScore {
 export interface AuthUser {
   name: string;
   mrn: string;
-  role: 'Patient' | 'Clinician';
+  role?: string;
   facility?: string;
   loginTime: string;
 }

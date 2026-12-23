@@ -50,10 +50,10 @@ export function App() {
       const saved = localStorage.getItem('carebridge_auth_user');
       if (saved) {
         const u = JSON.parse(saved);
-        return `${u.name} (${u.role})`;
+        return u.name;
       }
     } catch {}
-    return 'Guest (Patient)';
+    return 'Guest';
   });
 
   const [carePlan, setCarePlan] = useState<CarePlan | null>(null);
@@ -72,7 +72,7 @@ export function App() {
     } catch (e) {
       console.error('Storage error:', e);
     }
-    setActivePersona(`${user.name} (${user.role})`);
+    setActivePersona(user.name);
     setActiveTab('scanner');
   };
 
@@ -81,12 +81,11 @@ export function App() {
     const user: AuthUser = {
       name: cleanName,
       mrn: 'SESSION-LOCAL',
-      role: 'Patient',
       facility: 'Outpatient Care',
       loginTime: new Date().toISOString()
     };
     setCurrentUser(user);
-    setActivePersona(`${user.name} (${user.role})`);
+    setActivePersona(user.name);
     try {
       localStorage.setItem('carebridge_auth_user', JSON.stringify(user));
     } catch {}

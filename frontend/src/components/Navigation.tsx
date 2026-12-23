@@ -74,13 +74,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                 style={{ backgroundColor: 'var(--cb-forest-mid)', color: '#f4f7f5' }}
               >
                 <User className="w-3.5 h-3.5 shrink-0" style={{ color: '#34d399' }} />
-                <span className="font-bold truncate max-w-[120px]">{currentUser.name}</span>
-                <span
-                  className="px-1.5 py-0.5 text-[11px] font-bold"
-                  style={{ backgroundColor: '#071913', color: '#6ee7b7' }}
-                >
-                  {currentUser.role}
-                </span>
+                <span className="font-bold truncate max-w-[140px]">{currentUser.name}</span>
                 <span className="hidden xl:inline text-[11px] tabular-nums" style={{ color: '#a8c6b8' }}>
                   {currentUser.mrn}
                 </span>

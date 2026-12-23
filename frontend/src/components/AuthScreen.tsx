@@ -18,14 +18,13 @@ interface AuthScreenProps {
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding }) => {
   const [name, setName] = useState<string>('');
   const [mrn, setMrn] = useState<string>('');
-  const [role, setRole] = useState<'Patient' | 'Clinician'>('Patient');
   const [facility, setFacility] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Please provide your full legal name to proceed.');
+      setError('Please provide your full name to proceed.');
       return;
     }
     const cleanMrn = mrn.trim() || `MRN-${Math.floor(10000 + Math.random() * 90000)}`;
@@ -33,26 +32,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
     const authUser: AuthUser = {
       name: name.trim(),
       mrn: cleanMrn,
-      role,
-      facility: facility.trim() || 'Regional Medical Center',
+      facility: facility.trim() || 'Outpatient Care',
       loginTime: new Date().toISOString()
     };
 
     onLogin(authUser);
   };
 
-  const handleQuickLogin = (
-    demoName: string,
-    demoRole: 'Patient' | 'Clinician',
-    demoMrn: string
-  ) => {
-    setName(demoName);
-    setRole(demoRole);
-    setMrn(demoMrn);
+  const handleGuestLogin = () => {
     onLogin({
-      name: demoName,
-      mrn: demoMrn,
-      role: demoRole,
+      name: 'Guest',
+      mrn: 'SESSION-LOCAL',
       facility: 'Outpatient Care',
       loginTime: new Date().toISOString()
     });
@@ -95,7 +85,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
               CareBridge Clinical Access
             </h1>
             <p className="text-base" style={{ color: '#cde2d8', maxWidth: '38ch', lineHeight: 1.62 }}>
-              Sign in as a patient or clinician to review decoded prescriptions, audit daily drug ceilings, and track home recovery.
+              Sign in to scan prescriptions, check what each medicine treats, and track your daily recovery at home.
             </p>
           </div>
         </div>
@@ -124,7 +114,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
               Enter your workspace
             </h2>
             <p className="text-sm" style={{ color: 'var(--cb-muted)' }}>
-              Select your access role and medical record ID, or launch with a demonstration account.
+              Enter your name to begin, or continue straight in as a guest.
             </p>
           </div>
 
@@ -179,30 +169,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
               </div>
 
               <div>
-                <span className="block text-sm font-bold mb-1.5" style={{ color: 'var(--cb-ink)' }}>
-                  Clinical Access Role
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['Patient', 'Clinician'] as const).map((r) => {
-                    const isSelected = role === r;
-                    return (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => setRole(r)}
-                        aria-pressed={isSelected}
-                        className={`py-2.5 px-2 text-xs font-bold transition text-center cursor-pointer ${
-                          isSelected ? 'cb-btn-primary' : 'cb-btn-secondary'
-                        }`}
-                      >
-                        {r}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
                 <label htmlFor="facility" className="block text-sm font-bold mb-1.5" style={{ color: 'var(--cb-ink)' }}>
                   Hospital / Health System
                 </label>
@@ -230,33 +196,21 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin, onBackToLanding
               </button>
             </form>
 
-            {/* Quick Access Demo Accounts */}
+            {/* Quick Guest Entry */}
             <div className="pt-5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-              <span className="block text-xs font-bold mb-2.5" style={{ color: 'var(--cb-muted)' }}>
-                Quick Demonstration Sessions
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleQuickLogin('Guest Patient', 'Patient', 'DEMO-PATIENT')}
-                  className="cb-btn-secondary py-2 px-3 text-xs font-bold text-left cursor-pointer"
-                >
-                  Guest &mdash; Patient
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleQuickLogin('Guest Clinician', 'Clinician', 'DEMO-CLINICIAN')}
-                  className="cb-btn-secondary py-2 px-3 text-xs font-bold text-left cursor-pointer"
-                >
-                  Guest &mdash; Clinician
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleGuestLogin}
+                className="cb-btn-secondary w-full py-2.5 px-3 text-xs font-bold text-center cursor-pointer"
+              >
+                Continue as Guest
+              </button>
             </div>
           </div>
 
           <div className="flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--cb-muted)' }}>
             <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: 'var(--cb-accent-text)' }} />
-            <span>Zero-hallucination safety auditing and session role isolation active.</span>
+            <span>Zero-hallucination safety checks active on every prescription scan.</span>
           </div>
         </div>
       </main>
