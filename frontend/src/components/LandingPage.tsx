@@ -49,10 +49,10 @@ const CLINICAL_FOLDERS: FolderTabSpec[] = [
     bg: '#c8e4d8',
     ink: '#0d1f18',
     muted: '#2e4a3f',
-    heading: 'Paracetamol ceilings, audited live',
-    summary: 'Combination cold and fever brands frequently overlap acetaminophen. CareBridge sums every milligram against safe daily ceilings.',
-    detailPrimary: 'Overlapping Paracetamol from multiple tablets is summed against the 4,000 mg daily ceiling.',
-    detailSecondary: 'Ambiguous strengths or unclear handwriting route straight to pharmacist verification and the Doctor Visit Sheet.',
+    heading: 'Paracetamol ceilings, estimated live',
+    summary: 'Combination cold and fever brands frequently overlap acetaminophen. CareBridge estimates daily totals across common brands against the 4,000 mg adult guideline.',
+    detailPrimary: 'Common Paracetamol brands are checked together against the 4,000 mg/day adult guideline.',
+    detailSecondary: 'Ambiguous strengths or unclear handwriting are flagged for pharmacist verification and added to the Doctor Visit Sheet.',
     photo: '/images/medication-strips.jpg',
     photoAlt: 'Two silver pharmaceutical blister tablet packs beside a glass of water on sage ceramic tray',
     actionLabel: 'Run Dosage Guard',
@@ -83,8 +83,8 @@ const CLINICAL_FOLDERS: FolderTabSpec[] = [
     muted: '#4d411c',
     heading: 'Emergency signs, kept visible',
     summary: 'When fever exceeds 102°F or breathing difficulty starts after clinic hours, patients need clear escalation steps instead of searching discharge binders.',
-    detailPrimary: 'High-contrast warning signs pulled straight from your discharge summary or outpatient prescription.',
-    detailSecondary: 'Pairs red-flag actions with plain-language medicine warnings and mismatch checks.',
+    detailPrimary: 'Warning signs are highlighted prominently whenever your discharge summary or prescription includes them.',
+    detailSecondary: 'Pairs listed red-flag actions with plain-language medicine warnings and mismatch checks.',
     photo: '/images/family-care.jpg',
     photoAlt: 'Patient reviewing daily tablet organizer and care plan at sunlit table',
     actionLabel: 'Scan a Prescription',
@@ -124,8 +124,8 @@ const GUARD_SCENARIOS: GuardScenario[] = [
     medicationText: 'Example: Prescribed fever tablets + 4 extra Dolo 650 doses',
     dailyMg: '4,100 / 4,000 mg cap',
     ceilingPct: 100,
-    statusTitle: 'Hepatotoxicity threshold exceeded',
-    statusBody: 'Cumulative acetaminophen crosses 4,000 mg/24h. CareBridge halts schedule confirmation and flags the overlap for clinician review.',
+    statusTitle: 'Above daily guideline',
+    statusBody: 'Estimated acetaminophen crosses the 4,000 mg/24h adult guideline. CareBridge displays a warning so you check with your doctor or pharmacist before taking extra doses.',
     toneBg: '#e8c56b',
     toneInk: '#1a1608',
     barColor: '#1a1608'
@@ -160,11 +160,11 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Why use CareBridge when a pharmacist already reads the prescription at the shop?',
-    a: 'A pharmacy visit lasts two minutes at the counter, while home recovery spans two to thirty days. CareBridge turns your prescription into a clear daily schedule, sums cumulative Paracetamol across combination brands, explains what each medicine treats, and keeps red-flag warning signs visible.'
+    a: 'A pharmacy visit lasts two minutes at the counter, while home recovery spans days to weeks. CareBridge turns your prescription into a clear daily schedule, estimates daily Paracetamol across common combination brands, explains what each medicine treats, and keeps listed warning signs visible.'
   },
   {
     q: 'What happens when a tablet strength or duration is blurry on a photo?',
-    a: 'Instead of auto-filling a plausible dosage, CareBridge flags the item as Verify with Pharmacist and lowers readiness clearance until a human confirms it. It also builds a ready-to-print Doctor Visit Sheet with exact questions to ask.'
+    a: 'Instead of auto-filling a plausible dosage, CareBridge flags the item as Verify with Pharmacist and lowers the verification score until a person confirms it. It also builds a ready-to-print Doctor Visit Sheet with exact questions to ask.'
   },
   {
     q: 'Does it work for Indian prescriptions and regional brand names?',
@@ -516,7 +516,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     maxWidth: '48ch'
                   }}
                 >
-                  A pharmacist reads your slip for two minutes when dispensing boxes. CareBridge carries clinical clarity through all thirty days of recovery at home.
+                  A pharmacist reads your slip for two minutes when dispensing boxes. CareBridge keeps instructions clear across your days and weeks of recovery at home.
                 </p>
               </div>
             </div>
@@ -529,13 +529,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             >
               <div
                 className="p-7 flex flex-col justify-between gap-6 min-h-[172px]"
-                style={{ flex: '18 1 0%', backgroundColor: 'var(--cb-teal-tint)', color: 'var(--cb-ink)' }}
+                style={{ flex: '22 1 0%', backgroundColor: 'var(--cb-teal-tint)', color: 'var(--cb-ink)' }}
               >
                 <h3 className="font-extrabold tabular-nums" style={{ fontSize: 'var(--step-lead)', lineHeight: 1.15 }}>
-                  4 seconds
+                  3&ndash;7 seconds
                 </h3>
-                <p style={{ fontSize: 'var(--step-small)', lineHeight: 1.52, color: '#243d33', maxWidth: '24ch' }}>
-                  First, vision OCR reads messy ink and isolates drug rows from blank templates.
+                <p style={{ fontSize: 'var(--step-small)', lineHeight: 1.52, color: '#243d33', maxWidth: '28ch' }}>
+                  Single-pass vision OCR reads the slip and filters out non-medical files.
                 </p>
               </div>
 
@@ -544,22 +544,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 style={{ flex: '22 1 0%', backgroundColor: 'var(--cb-amber)', color: '#1a1608' }}
               >
                 <h3 className="font-extrabold tabular-nums" style={{ fontSize: 'var(--step-lead)', lineHeight: 1.15 }}>
-                  2 seconds
+                  Instant check
                 </h3>
-                <p style={{ fontSize: 'var(--step-small)', lineHeight: 1.52, color: '#3b3214', maxWidth: '24ch' }}>
-                  Next, Pharmacopoeia Guard calculates ceiling limits and flags missing strengths.
+                <p style={{ fontSize: 'var(--step-small)', lineHeight: 1.52, color: '#3b3214', maxWidth: '26ch' }}>
+                  Looks up illness uses, flags missing strengths, and checks common Paracetamol overlap.
                 </p>
               </div>
 
               <div
                 className="p-7 flex flex-col justify-between gap-6 min-h-[172px]"
-                style={{ flex: '60 1 0%', backgroundColor: 'var(--cb-forest)', color: '#f4f7f5' }}
+                style={{ flex: '56 1 0%', backgroundColor: 'var(--cb-forest)', color: '#f4f7f5' }}
               >
                 <h3 className="font-extrabold tabular-nums" style={{ fontSize: 'var(--step-lead)', lineHeight: 1.15 }}>
-                  30 days at home
+                  Days to weeks at home
                 </h3>
                 <p style={{ fontSize: 'var(--step-small)', lineHeight: 1.52, color: '#cfe2d9', maxWidth: '42ch' }}>
-                  Then the recovery plan tracks daily doses, shows what each medicine is used for, and keeps red-flag symptoms within reach.
+                  Then the recovery plan tracks daily doses, shows what each medicine is used for, and keeps any listed warning signs visible.
                 </p>
               </div>
             </div>
@@ -601,7 +601,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <p
                   style={{ fontSize: 'var(--step-body)', lineHeight: 1.64, color: 'var(--cb-muted)', maxWidth: '52ch' }}
                 >
-                  Inside our Split-Horizon view, tapping any medicine zooms straight to that verbatim snippet on the slip so a patient or counter pharmacist confirms the match in seconds.
+                  Clicking the quote icon jumps straight to the matching line in the extracted source text so you or your pharmacist can compare it side-by-side with the slip.
                 </p>
 
                 <div className="pt-2">
@@ -655,7 +655,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     maxWidth: '54ch'
                   }}
                 >
-                  Cold and fever remedies often contain hidden duplicate Paracetamol. Toggle a real clinical state below to inspect how CareBridge enforces safe daily limits before anything enters the schedule.
+                  Cold and fever remedies often contain hidden duplicate Paracetamol. Toggle an example below to see how CareBridge estimates daily totals against the 4,000 mg adult guideline.
                 </p>
 
                 {/* Working Blown-Up Clinical Control */}

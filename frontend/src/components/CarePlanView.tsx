@@ -103,7 +103,7 @@ function getDosingSlots(frequency: string, isPrn: boolean): Array<{ label: strin
 }
 
 function computeParacetamolSummary(medications: MedicationItem[]) {
-  const pcmRegex = /coldact|fevastin|paracetamol|acetaminophen|dolo|crocin|calpol|combiflam/i;
+  const pcmRegex = /coldact|fevastin|sinarest|wikoryl|ultracet|paracetamol|acetaminophen|dolo|crocin|calpol|combiflam/i;
   const matching = medications.filter(m => pcmRegex.test(m.name));
   if (matching.length === 0) return null;
 
@@ -112,12 +112,12 @@ function computeParacetamolSummary(medications: MedicationItem[]) {
     const numMatch = `${m.name} ${m.dosage}`.match(/(\d{3,4})\s*mg/i);
     const perDoseMg = numMatch ? parseInt(numMatch[1], 10) : 500;
     const freqLow = m.frequency.toLowerCase();
-    const mult = (freqLow.includes('three') || freqLow.includes('tds')) ? 3
-      : (freqLow.includes('twice') || freqLow.includes('bid')) ? 2
+    const mult = (freqLow.includes('three') || freqLow.includes('tds') || freqLow.includes('tid')) ? 3
+      : (freqLow.includes('twice') || freqLow.includes('bid') || /\bbd\b/.test(freqLow)) ? 2
       : 1;
     estimatedMg += perDoseMg * (matching.length > 1 ? 1.5 : mult);
   }
-  const roundedMg = Math.min(4000, Math.round(estimatedMg));
+  const roundedMg = Math.round(estimatedMg);
   const pct = Math.min(100, Math.round((roundedMg / 4000) * 100));
   return {
     estimatedMg: roundedMg,
@@ -610,7 +610,7 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
             {pcmSummary && (
               <div className="cb-panel-muted p-3.5 space-y-2">
                 <div className="flex items-center justify-between text-xs gap-2">
-                  <span className="font-bold" style={{ color: 'var(--cb-ink)' }}>Paracetamol Daily Ceiling</span>
+                  <span className="font-bold" style={{ color: 'var(--cb-ink)' }}>Estimated Paracetamol / Day</span>
                   <span className="font-bold tabular-nums" style={{ color: pcmSummary.isSafe ? 'var(--cb-accent-text)' : '#78350f' }}>
                     {pcmSummary.estimatedMg.toLocaleString()} / 4,000 mg
                   </span>
