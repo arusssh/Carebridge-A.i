@@ -87,6 +87,31 @@ def test_upload_txt_valid_prescription_extracts_real_data():
     assert not any("Fevastin" in m["name"] for m in plan["medications"])
 
 
+def test_missing_schedule_does_not_fabricate_default_frequency_or_clock_times():
+    from backend.app.services.ai_extractor import AIExtractor
+
+    rx_no_schedule = """
+    PATIENT: Test Patient, 30M.
+    Dr. A. Kumar, MBBS
+    Rx:
+    1. Tab Pantocid 40mg
+    2. Tab Shelcal 500mg OD
+    3. Tab Dolo 650mg TDS
+    """
+    plan = AIExtractor.extract_care_plan(rx_no_schedule)
+    by_name = {m.name.lower(): m for m in plan.medications}
+
+    pantocid = next(m for k, m in by_name.items() if "pantocid" in k)
+    shelcal = next(m for k, m in by_name.items() if "shelcal" in k)
+    dolo = next(m for k, m in by_name.items() if "dolo" in k)
+
+    assert pantocid.frequency == "Not specified"
+    assert "morning" not in shelcal.frequency.lower()
+    assert shelcal.frequency == "Once daily"
+    assert "8:00" not in dolo.frequency and "morning" not in dolo.frequency.lower()
+    assert dolo.frequency == "Three times daily"
+
+
 def test_upload_image_without_engine_never_returns_fake_data(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(HandwritingVisionEngine, "get_ocr_engine", classmethod(lambda cls: None))

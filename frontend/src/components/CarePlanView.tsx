@@ -42,31 +42,64 @@ interface CarePlanViewProps {
   onNavigateTab?: (tab: string) => void;
 }
 
-function getDosingSlots(frequency: string, isPrn: boolean): Array<{ label: string; period: 'morning' | 'afternoon' | 'night' | 'prn' }> {
-  if (isPrn || /as needed|prn|sos/i.test(frequency)) {
-    return [{ label: 'PRN / As Needed', period: 'prn' }];
+function getDosingSlots(frequency: string, isPrn: boolean): Array<{ label: string; period: 'morning' | 'afternoon' | 'night' | 'prn' | 'plain' }> {
+  const raw = (frequency || '').trim();
+  const f = raw.toLowerCase();
+
+  // Never invent a schedule when the prescription does not state one.
+  if (
+    !raw ||
+    /^(not specified|unknown|unspecified|none|n\/a|as directed(?:\s+by\s+physician)?|-)$/.test(f)
+  ) {
+    return isPrn ? [{ label: 'As needed (PRN / SOS)', period: 'prn' }] : [];
   }
-  const f = frequency.toLowerCase();
-  if (f.includes('three times') || f.includes('tds') || f.includes('tid') || f.includes('1-1-1')) {
-    return [
-      { label: 'Morning (8:00 AM)', period: 'morning' },
-      { label: 'Afternoon (2:00 PM)', period: 'afternoon' },
-      { label: 'Bedtime (9:00 PM)', period: 'night' }
-    ];
+
+  // Use explicit clock times only when literally written in the prescription.
+  const explicitTimes = raw.match(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi);
+  if (explicitTimes && explicitTimes.length > 0) {
+    return explicitTimes.map((t) => {
+      const upper = t.toUpperCase();
+      const isPm = upper.includes('PM');
+      const hour = parseInt(upper, 10);
+      const period = isPm ? (hour >= 7 && hour < 12 ? 'night' : 'afternoon') : 'morning';
+      return { label: upper.replace(/\s+/g, ' ').trim(), period };
+    });
   }
-  if (f.includes('twice') || f.includes('bid') || f.includes('1-0-1') || f.includes('12 hours')) {
-    return [
-      { label: 'Morning (8:00 AM)', period: 'morning' },
-      { label: 'Evening (8:00 PM)', period: 'night' }
-    ];
+
+  if (isPrn || /\b(as needed|prn|sos)\b/i.test(raw)) {
+    return [{ label: 'As needed (PRN / SOS)', period: 'prn' }];
   }
-  if (f.includes('bedtime') || f.includes('0-0-1') || f.includes('night') || f.includes('hs')) {
-    return [{ label: 'Bedtime (9:00 PM)', period: 'night' }];
+
+  // Explicit numeric morning-afternoon-night notation (e.g. 1-0-1, 1-1-1, 0-0-1).
+  const patternMatch = raw.match(/\b([01])\s*[-–]\s*([01])\s*[-–]\s*([01])\b/);
+  if (patternMatch) {
+    const slots: Array<{ label: string; period: 'morning' | 'afternoon' | 'night' | 'prn' | 'plain' }> = [];
+    if (patternMatch[1] === '1') slots.push({ label: 'Morning', period: 'morning' });
+    if (patternMatch[2] === '1') slots.push({ label: 'Afternoon', period: 'afternoon' });
+    if (patternMatch[3] === '1') slots.push({ label: 'Night', period: 'night' });
+    if (slots.length > 0) return slots;
   }
-  if (f.includes('afternoon') || f.includes('0-1-0')) {
-    return [{ label: 'Afternoon (2:00 PM)', period: 'afternoon' }];
+
+  // Explicit time-of-day words written on the slip (no invented clock hours).
+  const wordSlots: Array<{ label: string; period: 'morning' | 'afternoon' | 'night' | 'prn' | 'plain' }> = [];
+  if (/\bmorning\b/i.test(raw)) wordSlots.push({ label: 'Morning', period: 'morning' });
+  if (/\b(afternoon|noon)\b/i.test(raw)) wordSlots.push({ label: 'Afternoon', period: 'afternoon' });
+  if (/\bevening\b/i.test(raw)) wordSlots.push({ label: 'Evening', period: 'night' });
+  if (/\b(bedtime|night|\bhs\b)\b/i.test(raw)) wordSlots.push({ label: 'Bedtime', period: 'night' });
+  if (wordSlots.length > 0) return wordSlots;
+
+  // Frequency shorthand only — show frequency honestly without inventing clock times.
+  if (/\b(three times|tds|tid)\b/i.test(raw)) {
+    return [{ label: 'Three times daily', period: 'plain' }];
   }
-  return [{ label: frequency || 'Once daily', period: 'morning' }];
+  if (/\b(twice|bid|\bbd\b)\b/i.test(raw)) {
+    return [{ label: 'Twice daily', period: 'plain' }];
+  }
+  if (/\b(once daily|\bod\b)\b/i.test(raw)) {
+    return [{ label: 'Once daily', period: 'plain' }];
+  }
+
+  return [{ label: raw, period: 'plain' }];
 }
 
 function computeParacetamolSummary(medications: MedicationItem[]) {
@@ -726,18 +759,24 @@ export const CarePlanView: React.FC<CarePlanViewProps> = ({
 
                     <div className="flex flex-wrap items-center gap-2 pt-2 border-t text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
                       <span className="font-bold" style={{ color: 'var(--cb-ink)' }}>Schedule:</span>
-                      {slots.map((slot, sIdx) => (
-                        <span
-                          key={sIdx}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold"
-                          style={{ backgroundColor: 'var(--cb-ground)', color: 'var(--cb-forest)', border: '1px solid var(--border-subtle)' }}
-                        >
-                          {slot.period === 'morning' && <Sun className="w-3 h-3" style={{ color: '#b45309' }} />}
-                          {slot.period === 'afternoon' && <Sunset className="w-3 h-3" style={{ color: '#b45309' }} />}
-                          {slot.period === 'night' && <Moon className="w-3 h-3" style={{ color: 'var(--cb-forest)' }} />}
-                          {slot.label}
+                      {slots.length === 0 ? (
+                        <span className="italic" style={{ color: 'var(--cb-muted)' }}>
+                          Not specified on prescription
                         </span>
-                      ))}
+                      ) : (
+                        slots.map((slot, sIdx) => (
+                          <span
+                            key={sIdx}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold"
+                            style={{ backgroundColor: 'var(--cb-ground)', color: 'var(--cb-forest)', border: '1px solid var(--border-subtle)' }}
+                          >
+                            {slot.period === 'morning' && <Sun className="w-3 h-3" style={{ color: '#b45309' }} />}
+                            {slot.period === 'afternoon' && <Sunset className="w-3 h-3" style={{ color: '#b45309' }} />}
+                            {slot.period === 'night' && <Moon className="w-3 h-3" style={{ color: 'var(--cb-forest)' }} />}
+                            {slot.label}
+                          </span>
+                        ))
+                      )}
                     </div>
 
                     {med.special_instructions && (

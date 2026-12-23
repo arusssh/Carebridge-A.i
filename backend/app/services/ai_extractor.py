@@ -518,22 +518,28 @@ class AIExtractor:
         # Match known medication in knowledge base
         known_match = cls._match_known_medication(clean_line)
 
-        # Frequency detection (translate doctor shorthand)
-        freq = "Once daily"
-        if re.search(r"1\s*[-–]\s*0\s*[-–]\s*1|\btwice daily|twice a day|\bbid\b|\bbd\b", clean_line, re.IGNORECASE):
-            freq = "Twice daily (Morning & Night with food)"
-        elif re.search(r"1\s*[-–]\s*1\s*[-–]\s*1|\bthree times daily|\btid\b|\btds\b", clean_line, re.IGNORECASE):
-            freq = "Three times daily (Morning, Noon & Night)"
+        # Frequency detection — record ONLY what is explicitly written on the prescription
+        freq = "Not specified"
+        if re.search(r"1\s*[-–]\s*0\s*[-–]\s*1", clean_line):
+            freq = "Twice daily (1-0-1)"
+        elif re.search(r"1\s*[-–]\s*1\s*[-–]\s*1", clean_line):
+            freq = "Three times daily (1-1-1)"
+        elif re.search(r"\btwice daily|twice a day|\bbid\b|\bbd\b", clean_line, re.IGNORECASE):
+            freq = "Twice daily"
+        elif re.search(r"\bthree times daily|\btid\b|\btds\b", clean_line, re.IGNORECASE):
+            freq = "Three times daily"
         elif re.search(r"0\s*[-–]\s*0\s*[-–]\s*1|\bhs\b|at bedtime|night\b", clean_line, re.IGNORECASE):
             freq = "Once daily at bedtime"
         elif re.search(r"0\s*[-–]\s*1\s*[-–]\s*0", clean_line, re.IGNORECASE):
             freq = "Once daily in the afternoon"
-        elif re.search(r"1\s*[-–]\s*0\s*[-–]\s*0|\bonce daily|daily|\bod\b|every morning\b", clean_line, re.IGNORECASE):
+        elif re.search(r"1\s*[-–]\s*0\s*[-–]\s*0|every morning\b", clean_line, re.IGNORECASE):
             freq = "Once daily in the morning"
+        elif re.search(r"\bonce daily|daily|\bod\b", clean_line, re.IGNORECASE):
+            freq = "Once daily"
         elif re.search(r"\bevery (\d+) hours\b", clean_line, re.IGNORECASE):
             freq = re.search(r"\bevery \d+ hours\b", clean_line, re.IGNORECASE).group(0)
         elif is_prn:
-            freq = "As needed (SOS for symptoms)"
+            freq = "As needed (SOS)"
 
         # Meal instructions
         meal_instr = ""
@@ -757,7 +763,7 @@ class AIExtractor:
             meds.append(MedicationItem(
                 name=m_name,
                 dosage=_s(m.get("dosage"), "UNKNOWN"),
-                frequency=_s(m.get("frequency"), "As directed by physician"),
+                frequency=_s(m.get("frequency"), "Not specified"),
                 route=_s(m.get("route"), "Oral"),
                 purpose=_opt(m.get("purpose")) or formatted_treats,
                 treats_illness=formatted_treats,
@@ -796,14 +802,14 @@ class AIExtractor:
                 continue
             cat = _s(t.get("category"), "OTHER").upper()
             urg = _s(t.get("urgency"), "ROUTINE").upper()
-            tod = _s(t.get("time_of_day"), "MORNING").upper()
+            tod = _s(t.get("time_of_day"), "AS_NEEDED").upper()
             tasks.append(CareTaskItem(
                 title=title,
                 description=_s(t.get("description"), title),
                 category=TaskCategory(cat) if cat in valid_cats else TaskCategory.OTHER,
                 urgency=TaskUrgency(urg) if urg in valid_urg else TaskUrgency.ROUTINE,
-                frequency=_s(t.get("frequency"), "Daily"),
-                time_of_day=TimeOfDay(tod) if tod in valid_tod else TimeOfDay.MORNING,
+                frequency=_s(t.get("frequency"), "Not specified"),
+                time_of_day=TimeOfDay(tod) if tod in valid_tod else TimeOfDay.AS_NEEDED,
                 source_snippet=_opt(t.get("source_snippet")),
             ))
 

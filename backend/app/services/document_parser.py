@@ -554,7 +554,7 @@ class DocumentParser:
             "STEP 2: If it IS medical, return JSON with:\n"
             '{"is_medical_document": true, "patient_name": "", "diagnosis_summary": "", "hospital_name": "", '
             '"primary_physician": "", "discharge_date": "", "raw_transcription": "clean plain text transcription of handwritten content", '
-            '"medications": [{"name": "", "dosage": "strength with unit or UNKNOWN", "frequency": "e.g. Twice daily (BD) or Once daily (OD)", '
+            '"medications": [{"name": "", "dosage": "strength with unit or UNKNOWN", "frequency": "ONLY exact schedule written on slip, e.g. 1-0-1, BD, TDS, 8:00 AM, or empty string if not written", '
             '"route": "Oral", "duration": "", "is_prn": false, "generic_salt": "likely active generic if known, else empty", '
             '"treats_illness": "short plain-language condition it treats if genuinely known, else empty", '
             '"key_warning": "short safety warning if known, else empty", "source_snippet": "exact line as written"}], '
@@ -568,6 +568,7 @@ class DocumentParser:
             "- NEVER invent medicines or strengths. If a cursive word is unclear, keep closest letters and add '[unclear]'. "
             "If strength is missing or illegible, set dosage to 'UNKNOWN' (do not guess numbers).\n"
             "- In Indian shorthand: T./Tab=Tablet, C./Cap=Capsule, Syp=Syrup, Inj=Injection, OD=Once daily, BD=Twice daily, TDS=Three times daily, HS=Bedtime.\n"
+            "- NEVER invent clock times (like 8:00 AM, 2:00 PM, 9:00 PM) or guess 'Once daily' / 'Morning' when no schedule is clearly written. Leave frequency as \"\" if missing or illegible.\n"
             "- Use empty string \"\" (never null) for missing text fields."
         )
 
