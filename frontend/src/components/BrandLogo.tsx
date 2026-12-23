@@ -81,7 +81,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       </svg>
 
       {showWordmark && (
-        <span className="flex flex-col leading-tight">
+        <span className="flex flex-col leading-none">
           <span
             className="font-extrabold tracking-tight"
             style={{
@@ -92,6 +92,18 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             }}
           >
             CareBridge
+          </span>
+          <span
+            className="font-normal italic"
+            style={{
+              color: taglineColor,
+              fontSize: size === 'sm' ? '0.625rem' : '0.6875rem',
+              lineHeight: 1.15,
+              marginTop: '1px',
+              letterSpacing: '0.01em'
+            }}
+          >
+            By SyntaxError
           </span>
           {showTagline && (
             <span
